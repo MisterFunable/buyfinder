@@ -5,6 +5,7 @@ import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import { parseEntry, parseItem } from '../mfc'
+import getResults, { checkTitle, parseAPIResults } from '../matching'
 import { parseListings, searchShop } from '../shopSearch'
 import type { CrawlFigure, UnparsedListing } from '../types'
 
@@ -51,10 +52,41 @@ describe('parseListings', () => {
   })
 })
 
+describe('checkTitle', () => {
+  const byHand = (data: Partial<CrawlFigure>): CrawlFigure => ({ _id: 'figure', name: 'Figure', classification: 'Nendoroid', manufacturer: 'Good Smile Company', releases: [], jp: {}, ...data })
+  const urara = byHand({ char: 'Haru Urara', origin: 'Uma Musume Pretty Derby' })
+  const frieren = byHand({ char: 'Frieren', origin: "Frieren: Beyond Journey's End" })
+
+  it('accepts "action figure" when the category is unknown', async () => {
+    expect(await checkTitle('Umamusume: Pretty Derby Nendoroid Action Figure Haru Urara 10 cm Good Smile', urara, shops.ixudeviance)).toBe(true)
+  })
+
+  it('leaves other products of the same character out', async () => {
+    expect(await checkTitle('Haru Urara - New Year♪ New Urara!', urara, shops.goodsmileshopeu)).toBe(false)
+  })
+
+  it('does not take the name of the series for the character', async () => {
+    expect(await checkTitle("Good Smile Company - Frieren: Beyond Journey's End - figure Nendoroid Frieren", frieren, shops.ixudeviance)).toBe(true)
+    expect(await checkTitle("Frieren: Beyond Journey's End Nendoroid Action Figure Fern 10 cm Good Smile", frieren, shops.ixudeviance)).toBe(false)
+  })
+})
+
+describe('parseAPIResults', () => {
+  const product = { title: 'Miku', handle: 'miku', variants: { edges: [{ node: { title: 'Brand New', availableForSale: true, price: { amount: '50.0' } } }] } }
+
+  it('skips products that the shop does not share', async () => {
+    expect(await parseAPIResults(shops.solarisjapan, [null, product], figure)).toMatchObject([{ price: '50.0' }])
+  })
+
+  it('reports matches that the shop does not share, instead of finding nothing', async () => {
+    await expect(parseAPIResults(shops.solarisjapan, [null], figure)).rejects.toThrow('has a match')
+  })
+})
+
 describe('searchShop', () => {
   let server: Server
   const requests: string[] = []
-  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan } }
+  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance } }
   const card = (title: string, url: string, price: string, soldOut = false) => `
     <div class="grid-item"><div class="product-item ${soldOut ? 'sold-out' : ''}"><div class="product-bottom">
       <a class="product-title" href="${url}">${title}</a>
@@ -69,6 +101,30 @@ describe('searchShop', () => {
       requests.push(query)
 
       if (url.pathname === '/blocked') return res.writeHead(403).end()
+
+      if (url.pathname === '/akiba/search') {
+        const items = query === JAN ? [{ title: '初音ミク ねんどろいど 初音ミク', price: '¥6,800', url: `/products/${JAN}`, available: true }] : []
+
+        return res.setHeader('content-type', 'application/json').end(JSON.stringify(items))
+      }
+
+      if (url.pathname === '/ixu/en/search') {
+        const products = url.searchParams.get('s') === JAN ? [
+          { name: 'Nendoroid Hatsune Miku', price_amount: 48, add_to_cart_url: 'https://cart', url: 'https://ixu/miku' },
+          { name: 'Nendoroid Hatsune Miku', price_amount: 30, add_to_cart_url: null, url: 'https://ixu/sold-out' }
+        ] : []
+
+        return res.setHeader('content-type', 'application/json').end(JSON.stringify({ products }))
+      }
+
+      if (url.pathname === '/waiting') return res.end('<html><head><meta http-equiv="refresh" content="0;url=/waiting?_sc=1"></head></html>')
+
+      if (url.pathname === '/europe/products') {
+        const product = (title: string, ribbon: string) => `<div class="card product-card"><a class="product-card-link" href="/products/${ribbon}">
+          <div class="corner-ribbon">${ribbon}</div><h3 class="card-title product-card-title">${title}</h3><span class="product-card-price">€59.99</span></a></div>`
+
+        return res.end(`<div class="products-index-results">${product('Nendoroid 1 Hatsune Miku', 'Pre-order')}${product('Nendoroid 1 Hatsune Miku', 'Sold Out')}</div>`)
+      }
 
       if (url.pathname === '/plaza') {
         const items = query === JAN ? [] : [
@@ -90,11 +146,19 @@ describe('searchShop', () => {
 
     shops.kappahobby.url = base
     Object.assign(shops.plazajapan, { url: base, apiURL: `${base}/plaza` })
+    shops.akibahobby.url = `${base}/akiba`
+    shops.figuya.apiURL = `${base}/waiting`
+    shops.goodsmileshopeu.url = `${base}/europe`
+    shops.ixudeviance.url = `${base}/ixu`
   })
 
   afterAll(() => {
     Object.assign(shops.kappahobby, original.kappa)
     Object.assign(shops.plazajapan, original.plaza)
+    Object.assign(shops.akibahobby, original.akiba)
+    Object.assign(shops.figuya, original.figuya)
+    Object.assign(shops.goodsmileshopeu, original.europe)
+    Object.assign(shops.ixudeviance, original.ixu)
     server.close()
   })
 
@@ -117,6 +181,41 @@ describe('searchShop', () => {
 
     expect(results.map(result => result.title)).toEqual(['Nendoroid Hatsune Miku 3.0 Good Smile Company'])
     expect(results[0]).toMatchObject({ price: 6000, currency: 'JPY', isAccurate: false })
+  })
+
+  it('reads shops whose answer is a bare list, even an empty one', async () => {
+    expect(await searchShop(figure, 'akibahobby', null)).toMatchObject([{ price: 6800, currency: 'JPY' }])
+    expect(await searchShop({ ...figure, releases: [{ jan: '4580590999999' }] }, 'akibahobby', null)).toEqual([])
+  })
+
+  it('sends the barcode to iXu Deviance and keeps what can be ordered', async () => {
+    expect(await searchShop(figure, 'ixudeviance', null)).toMatchObject([{ price: 48, currency: 'EUR', url: 'https://ixu/miku' }])
+  })
+
+  it.each(ENABLED_SHOPS)('%s has a place for the search text', shop => {
+    const { searchParam, searchRoute } = shops[shop]
+
+    expect(!!searchParam || !!searchRoute?.includes('{search}')).toBe(true)
+  })
+
+  it('reports a waiting page instead of finding nothing', async () => {
+    await expect(searchShop(figure, 'figuya', null)).rejects.toThrow('waiting page')
+  })
+
+  it('leaves sold-out cards out', async () => {
+    const results = await searchShop({ ...figure, version: undefined }, 'goodsmileshopeu', null)
+
+    expect(results).toMatchObject([{ price: 59.99, currency: 'EUR' }])
+    expect(results[0].url).toMatch(/Pre-order$/)
+  })
+
+  it('reads the sale price, not the crossed-out one', () => {
+    const page = `<main class="main-content"><div class="search-page"><div class="products-grid"><div class="grid-item"><div class="product-item"><div class="product-bottom">
+      <a class="product-title" href="/products/miku">Miku</a>
+      <div class="price-box"><div class="price-sale"><span class="old-price">$60.00</span><span class="special-price">$48.00</span></div></div>
+    </div></div></div></div></div></main>`
+
+    expect(getResults(page, shops.kappahobby, shops.kappahobby.url, figure)).toMatchObject([{ price: '$48.00' }])
   })
 
   it('reports a shop that refuses the request', async () => {

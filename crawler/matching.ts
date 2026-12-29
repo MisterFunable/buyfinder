@@ -87,6 +87,8 @@ function substringIsPresentInReferences (substring: string | RegExp, references:
 }
 
 const NORMALIZED_COMMON_CATEGORIES = COMMON_CATEGORIES.map(categories => categories.map(category => cleanString(category)))
+// Shops write these on any poseable figure, so they only mean something when the item's category is known
+const ACTION_FIGURE_WORDS = ['actionfig', 'movablefig', 'アクションフィギュア'].map(word => cleanString(word))
 const NORMALIZED_COMMON_CLASSIFICATIONS = COMMON_CLASSIFICATIONS.map(classifications => classifications.map(classification => cleanString(classification)))
 const NORMALIZED_COMMON_MANUFACTURERS = COMMON_MANUFACTURERS.map(manufacturers => manufacturers.map(manufacturer => cleanString(manufacturer)))
 const NORMALIZED_COMMON_VERSIONS = COMMON_VERSIONS.map(versions => versions.map(version => cleanString(version)))
@@ -121,6 +123,9 @@ export function getAPIOptions (url: string, shop: Shop, shopCookies?: Cookie[], 
 }
 
 function selectorHandler (selector: string, item: any) {
+  // An empty selector means that the answer itself is the list
+  if (!selector) return item
+
   if (typeof item !== 'object' && !Array.isArray(item)) return item
 
   return selector.split('.').reduce((currItem, subSelector) => {
@@ -285,6 +290,9 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
     let items: any[] = []
     
     if (shop.responseType === 'html') {
+      // Not a results page, so finding nothing in it would say nothing about the stock
+      if (/<meta\s+http-equiv=["']?refresh/i.test(data) && !cheerio.load(data)(shop.resultsSelector).length) throw new Error('it sent a waiting page for browsers instead of results')
+
       const pageContents = [data]
       const resultLimit = (shop.limitNonJANResults && !barcodeRegex.test(search)) || !shop.limitNonJANResults ? shop.resultLimit : undefined
 
@@ -323,8 +331,14 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
 export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure, shopCookies?: Cookie[], bearerToken?: string) {
   const results = []
 
+  // The shop may well have it, so this must not look like "nothing found"
+  if (items.length && items.every(item => !item)) throw new Error('it has a match but didn\'t share its price. Look on its website')
+
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
+
+    // Solaris Japan's shop answers null for some products that its search index has
+    if (!item) continue
 
     let subItems: any[] = [item]
 
@@ -1044,9 +1058,15 @@ async function termIsContainedInTitle (termsToCheck: [SearchTerm, number | null]
         separateTerm(term, termValue, figure).forEach(termValue => terms.push(termValue))
     }
 
+    // Some series are named after a character: "Frieren: Beyond Journey's End - Fern" isn't Frieren
+    const origin = cleanString(termsData.origin || figure.origin || '')
+    const searchedTitle = term === 'char' && index === null && origin && !terms.some(term => cleanString(term) === origin) ?
+      lowerCaseTitle.replaceAll(origin, ' ') :
+      lowerCaseTitle
+
     const titleContainsTerms = terms.filter(term => {
       const lowerCaseTerm = cleanString(term)
-      const isTermInTitle = index !== null ? lowerCaseTitle.indexOf(lowerCaseTerm) === index : lowerCaseTitle.indexOf(lowerCaseTerm) > -1
+      const isTermInTitle = index !== null ? searchedTitle.indexOf(lowerCaseTerm) === index : searchedTitle.indexOf(lowerCaseTerm) > -1
 
       // console.log('Term', lowerCaseTerm, `is ${isTermInTitle ? '' : 'not '}contained in title`, lowerCaseTitle)
 
@@ -1168,6 +1188,7 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
   const otherCategories = NORMALIZED_COMMON_CATEGORIES
     .filter(CATEGORIES => !CATEGORIES.find(CATEGORY => cleanString(figure.category || '').includes(CATEGORY))) // removes the item's category and its synonyms from the list
     .filter(CATEGORIES => !CATEGORIES.find(CATEGORY => cleanString(figure.classification || '').includes(CATEGORY))) // removes the item's classification and its synonyms from the list to prevent conflicts with classifications as type
+    .map(CATEGORIES => CATEGORIES.filter(CATEGORY => !!figure.category || !ACTION_FIGURE_WORDS.includes(CATEGORY)))
     .map(CATEGORIES => CATEGORIES.filter(CATEGORY => !substringIsPresentInReferences(CATEGORY, references))) // removes the categories that appear in the item's data to prevent filtering it out by mistake if they appear in the title
   const wrongCategories = otherCategories.filter(CATEGORIES => CATEGORIES.find(CATEGORY => lowerCaseTitle.includes(CATEGORY)))
 
