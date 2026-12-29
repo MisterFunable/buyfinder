@@ -1,55 +1,38 @@
 import { useState, createContext, useContext, useEffect } from "react"
+import { useQuery } from "convex/react"
+import { api } from "../convex/_generated/api"
+import convertPrice from "../mixins/convertPrice"
 
 const useCurrencyController = () => {
   const [currency, setCurrency] = useState("JPY")
-  const [currencyIsLoading, setCurrencyIsLoading] = useState(false)
+  const rates = useQuery(api.status.rates)
 
-  const getExchangeRates = async (currency: string) => {
-    const storageKey = `exchangeRates[${currency}]`
-    const storedRates = JSON.parse(localStorage.getItem(storageKey) || 'null')
-    const now = Date.now()
+  useEffect(() => {
+    const storedCurrency = localStorage.getItem("currency")
 
-    if (!!storedRates && (storedRates.timestamp + 1000 * 60 * 60 * 24) > now) return
+    if (storedCurrency) setCurrency(storedCurrency.toUpperCase())
+  }, [])
 
-    setCurrencyIsLoading(true)
-
-    try {
-      const res = await fetch(`${process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_DEV_APP_URL : process.env.NEXT_PUBLIC_PROD_APP_URL}/api/rates?currency=${currency}`)
-      const exchangeRates = await res.json()
-    
-      if (exchangeRates) localStorage.setItem(storageKey, JSON.stringify({ rates: exchangeRates, timestamp: Date.now() }))
-    } catch (error) {
-      console.error('Couldn\'t fetch exchange rates')
-    }
-
-    setCurrencyIsLoading(false)
-  }
-
-  const updateCurrency = async (newCurrency: string) => {
-    newCurrency = newCurrency.toUpperCase()
-
-    await getExchangeRates(newCurrency)
-
+  const updateCurrency = (newCurrency: string) => {
     localStorage.setItem("currency", newCurrency)
 
     setCurrency(newCurrency)
   }
 
-  useEffect(() => {
-    const storedCurrency = localStorage.getItem("currency")?.toUpperCase()
-
-    if (storedCurrency) setCurrency(storedCurrency)
-
-    getExchangeRates(storedCurrency || 'JPY')
-  }, [])
-
-  return { currency, currencyIsLoading, updateCurrency }
+  return {
+    currency,
+    currencyIsLoading: rates === undefined,
+    updateCurrency,
+    // null when the rate is unknown
+    convert: (price: number, from: string, to = currency) => convertPrice(price, from, to, rates || null)
+  }
 }
 
 const CurrencyContext = createContext<ReturnType<typeof useCurrencyController>>({
-  currency: "",
+  currency: "JPY",
   currencyIsLoading: false,
-  updateCurrency: async () => {}
+  updateCurrency: () => {},
+  convert: price => price
 })
 
 export const CurrencyProvider = ({ children }: { children: React.ReactNode }) => (

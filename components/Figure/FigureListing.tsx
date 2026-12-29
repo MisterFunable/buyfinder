@@ -1,17 +1,15 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faFlag, faInfoCircle, faTimes } from '@fortawesome/free-solid-svg-icons'
+import { faFlag, faInfoCircle } from '@fortawesome/free-solid-svg-icons'
 import { Listing } from '../../types/Listing'
 import PriceDisplay from '../_utils/Price'
 import Tag from '../_utils/Tag'
 import { shops } from '../../data/shopsClient'
 import React from 'react'
-import { useSession } from 'next-auth/react'
 
 export default function FigureListing (
-  { listing, displayTag, displayShop, displayReport = true, country, isHidden, report, remove }: 
-  { listing: Listing, displayTag?: boolean, displayShop?: boolean, displayReport?: boolean, country?: string | null, isHidden: boolean, report: (e: React.SyntheticEvent) => void, remove?: (e: React.SyntheticEvent) => void }
+  { listing, displayTag, displayShop, displayReport = true, country, isHidden, report }: 
+  { listing: Listing, displayTag?: boolean, displayShop?: boolean, displayReport?: boolean, country?: string | null, isHidden: boolean, report: (e: React.SyntheticEvent) => void }
 ) {
-  const { data: session } = useSession()
   const shopInfo = shops[listing.shop]
   const url = listing.url + (shopInfo && shopInfo.affiliateUrlAppend ? shopInfo.affiliateUrlAppend : '')
 
@@ -66,20 +64,9 @@ export default function FigureListing (
         {
           displayReport && (
             <>
-              {
-                (session?.user.admin && !!remove) && (
-                  <p className="ml-2 text-red-600 cursor-pointer" title="Remove a wrong listing" onClick={remove}>
-                    <FontAwesomeIcon icon={faTimes} />
-                  </p>
-                )
-              }
-              {
-                (!session?.user.admin) && (
-                  <p className="ml-2 text-red-600 cursor-pointer" title="Report a wrong result" onClick={report}>
-                    <FontAwesomeIcon icon={faFlag} />
-                  </p>
-                )
-              }
+              <p className="ml-2 text-red-600 cursor-pointer" title="Hide this wrong result" onClick={report}>
+                <FontAwesomeIcon icon={faFlag} />
+              </p>
             </>
           )
         }

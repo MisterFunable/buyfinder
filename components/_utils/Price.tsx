@@ -1,30 +1,18 @@
-import { useEffect, useState } from "react"
 import getSymbolFromCurrency from "currency-symbol-map"
 import { useCurrency } from "../../store/CurrencyContext"
-import convertPrice from "../../mixins/convertPrice"
 import LoadingSpinner from "./LoadingSpinner"
 
-export default function PriceDisplay ({ price, currencyFrom = 'JPY', currencyTo }: { price: number, currencyFrom?: string, currencyTo?: string }) {
-  const { currency, currencyIsLoading } = useCurrency()
-  const [convertedPrice, setConvertedPrice] = useState<number | null>(null)
-  const priceString = convertedPrice !== null && !isNaN(convertedPrice) ? `${getSymbolFromCurrency(currencyTo || currency)}${Math.round(convertedPrice)}` : `${getSymbolFromCurrency(currencyFrom)}${Math.round(price)}`
+export default function PriceDisplay ({ price, currencyFrom = 'JPY' }: { price: number, currencyFrom?: string }) {
+  const { currency, currencyIsLoading, convert } = useCurrency()
 
-  const getConvertedPrice = () => {
-    const newConvertedPrice = convertPrice(price, currencyFrom, currencyTo || currency)
+  if (currencyIsLoading) return <LoadingSpinner />
 
-    setConvertedPrice(newConvertedPrice)
-  }
+  const converted = convert(price, currencyFrom)
+  const shownCurrency = converted === null ? currencyFrom : currency
 
-  useEffect(() => {
-    if (!currencyIsLoading) getConvertedPrice()
-  }, [price, currencyFrom, currency, currencyTo, currencyIsLoading])
   return (
-    !currencyIsLoading ? (
-      <span>
-        {priceString} 
-      </span>
-    ) : (
-      <LoadingSpinner />
-    )
+    <span>
+      {getSymbolFromCurrency(shownCurrency) || `${shownCurrency} `}{Math.round(converted ?? price)}
+    </span>
   )
 }

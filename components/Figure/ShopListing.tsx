@@ -1,6 +1,6 @@
 import countries from 'i18n-iso-countries'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faBan, faBoxesStacked, faChevronDown, faChevronUp, faCircleExclamation, faFlag, faHeartCirclePlus, faInfoCircle, faMoneyBillTrendUp, faRefresh, faSun, faTimes, faTruckRampBox, faUser, faWarning } from '@fortawesome/free-solid-svg-icons'
+import { faBan, faBoxesStacked, faChevronDown, faChevronUp, faCircleExclamation, faFlag, faHeartCirclePlus, faInfoCircle, faMoneyBillTrendUp, faRefresh, faSun, faTruckRampBox, faUser, faWarning } from '@fortawesome/free-solid-svg-icons'
 import * as flags from 'country-flag-icons/react/3x2'
 import { Listing } from '../../types/Listing'
 import { Figure } from '../../types/Figure'
@@ -8,12 +8,9 @@ import FigureListing from './FigureListing'
 import PriceDisplay from '../_utils/Price'
 import Tag from '../_utils/Tag'
 import { shops } from '../../data/shopsClient'
-import React, { useEffect, useState } from 'react'
-import Modal from '../_utils/Modal'
-import ReportForm from './ReportForm'
+import React, { useState } from 'react'
 import Tooltip from '../_utils/Tooltip'
 import { ShopInfo } from '../../types/Shops'
-import { useSession } from 'next-auth/react'
 import ReactTimeAgo from 'react-time-ago'
 import LoadingSpinner from '../_utils/LoadingSpinner'
 
@@ -43,10 +40,7 @@ function Warning ({ children, bgColor = 'bg-yellow-500 dark:bg-yellow-600', text
   )
 }
 
-export default function ShopListing ({ listings, figure, shop, lastSearch, isLoading, canRefresh, refresh, remove }: { listings: Listing[] | null, figure?: Figure, shop: string, lastSearch?: number, isLoading?: boolean, canRefresh?: boolean, refresh?: () => void, remove?: (index: number) => void }) {
-  const { data: session } = useSession()
-  const [flaggedListingIndex, setFlaggedListingIndex] = useState<number | null>(null)
-  const [showReportModal, setShowReportModal] = useState(false)
+export default function ShopListing ({ listings, figure, shop, lastSearch, error, isLoading, canRefresh, refresh, hide }: { listings: Listing[] | null, figure?: Figure, shop: string, lastSearch?: number, error?: string, isLoading?: boolean, canRefresh?: boolean, refresh?: () => void, hide?: (listing: Listing) => void }) {
   const [showAllListings, setShowAllListings] = useState(false)
   const shopInfo = shops[shop]
 
@@ -84,21 +78,8 @@ export default function ShopListing ({ listings, figure, shop, lastSearch, isLoa
 
   function report (e: React.SyntheticEvent, index: number) {
     e.preventDefault()
-  
-    setFlaggedListingIndex(index)
-  }
 
-  function removeListing (e: React.SyntheticEvent, index: number) {
-    e.preventDefault()
-
-    if (
-      !!remove &&
-      !!listings &&
-      !!listings.length &&
-      window.confirm('Are you sure you want to remove this listing?')
-    ) {
-      remove(index)
-    }
+    if (hide && listings?.[index] && window.confirm('Hide this result? It will stay hidden in later searches.')) hide(listings[index])
   }
 
   function refreshListing (e: React.SyntheticEvent) {
@@ -106,14 +87,6 @@ export default function ShopListing ({ listings, figure, shop, lastSearch, isLoa
   
     if (!!refresh) refresh()
   }
-
-  useEffect(() => {
-    setShowReportModal(flaggedListingIndex !== null)
-  }, [flaggedListingIndex])
-
-  useEffect(() => {
-    if (!showReportModal) setFlaggedListingIndex(null)
-  }, [showReportModal])
 
   const LastChecked = () => {
     return (
@@ -134,7 +107,7 @@ export default function ShopListing ({ listings, figure, shop, lastSearch, isLoa
             )
           }
           {
-            (session?.user.admin || canRefresh) && (
+            canRefresh && (
               <button className="ml-1 px-2 py-1 text-sm bg-red-700 text-white rounded-md cursor-pointer" title="Refresh the result" onClick={(e) => refreshListing(e)}>
                 <FontAwesomeIcon icon={faRefresh} />
                 <span className="ml-1">Refresh</span>
@@ -347,17 +320,9 @@ export default function ShopListing ({ listings, figure, shop, lastSearch, isLoa
                   {
                     (!hasFigureListings || shopInfo.reportShopOnly) && (
                       <>
-                        {
-                          session?.user.admin ? (
-                            <p className="ml-2 text-red-600 cursor-pointer" title="Remove a wrong listing" onClick={(e) => removeListing(e, 0)}>
-                              <FontAwesomeIcon icon={faTimes} />
-                            </p>
-                          ) : (
-                            <p className="ml-2 text-red-600 cursor-pointer" title="Report a wrong result" onClick={(e) => report(e, 0)}>
-                              <FontAwesomeIcon icon={faFlag} />
-                            </p>
-                          )
-                        }
+                        <p className="ml-2 text-red-600 cursor-pointer" title="Hide this wrong result" onClick={(e) => report(e, 0)}>
+                          <FontAwesomeIcon icon={faFlag} />
+                        </p>
                       </>
                     )
                   }
@@ -370,14 +335,13 @@ export default function ShopListing ({ listings, figure, shop, lastSearch, isLoa
                       {
                         listings.map((listing, index) => (
                           <FigureListing
-                            key={listing._id.toString() || listing.id}
+                            key={listing._id}
                             listing={listing}
                             displayTag={listings.length > 1}
                             country={countryName}
                             isHidden={index > 1 && !showAllListings}
                             displayReport={!shopInfo.reportShopOnly}
                             report={(e) => report(e, index)}
-                            remove={(e) => removeListing(e, index)}
                           />
                         ))
                       }
@@ -437,31 +401,12 @@ export default function ShopListing ({ listings, figure, shop, lastSearch, isLoa
                 </div>
               </h3>
               <div className="flex">
-                <h3 className="text-zinc-400 dark:text-zinc-600">No hits</h3>
-                {
-                  (!session?.user.admin) && (
-                    <p className="ml-2 text-red-600 cursor-pointer" title="Report a missing result" onClick={() => setShowReportModal(true)}>
-                      <FontAwesomeIcon icon={faFlag} />
-                    </p>
-                  )
-                }
+                <h3 className={error ? 'text-sm text-red-600 dark:text-red-400' : 'text-zinc-400 dark:text-zinc-600'}>
+                  {error || (isLoading ? 'Searching' : 'No hits')}
+                </h3>
               </div>
             </div>
           </div>
-        )
-      }
-      {
-        showReportModal && (
-          <Modal title={flaggedListingIndex ? 'Report a wrong result' : 'Report a missing result'} onClose={() => setShowReportModal(false)}>
-            <ReportForm
-              type={flaggedListingIndex !== null ? 'falsePositive' : 'falseNegative'}
-              listing={flaggedListingIndex !== null && listings ? listings[flaggedListingIndex] : undefined}
-              figureId={figure ? figure._id.toString() : undefined}
-              shop={shop}
-              canRefresh={canRefresh}
-              close={() => setShowReportModal(false)}
-            />
-          </Modal>
         )
       }
     </>

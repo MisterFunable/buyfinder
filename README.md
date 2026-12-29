@@ -1,18 +1,61 @@
-Source code for buyfinder.
+# buyfinder on Convex
 
-Requires Redis, ElasticSearch and MongoDB.
-Basic installs of those should be sufficient.
+Compares prices of anime figures across shops. This is a rework of [Alheak/buyfinder](https://github.com/Alheak/buyfinder) that runs on [Convex](https://convex.dev) instead of MongoDB, Redis and ElasticSearch, with a crawler that runs on your own computer.
 
-A sample env file has been provided.
+Nothing is crawled on a schedule. A shop is only visited when someone presses Search or Refresh on a figure, and only while the crawler is running.
 
-What needs to be done: 
-- A few shops have probably changed and their selectors need to be updated for them to work again
-- Some other shops, notably AmiAmi, animota and Suruga-ya, are very unfriendly to bots and I wasn't able to get past their blocks, except Suruga-ya with Cloudflare's Browser Run action, but relying on it gets expensive.
-- Figuring out a way to get an authenticated session on MFC to retrieve NSFW item data
-- Making the admin interface a bit more usable and complete
-- Maybe a way to let users submit listings if the crawler can't find them because of a block
+## Set it up
 
-Contact me at buyfinder.moe@gmail.com if you are unsure about something about the website itself.
-I won't be able to help you with more technical stuff like setting up your system.
+You need Node.js 20.6 or later, a Convex account, and Google Chrome (only for importing figures from MyFigureCollection).
 
+1. Install and create the Convex project. This keeps the database on your computer, so tests don't use your plan's quota:
 
+   ```sh
+   npm install
+   npx convex dev --configure new --dev-deployment local --once
+   ```
+
+   To use Convex's cloud instead, replace `local` with `cloud`. Either way the command writes `.env.local`.
+
+2. Pick any long random text as the crawler's secret and add it to `.env.local`:
+
+   ```
+   CRAWLER_SECRET=your-random-text
+   ```
+
+3. Start the site and leave it running. It opens on http://localhost:3000.
+
+   ```sh
+   npm run dev
+   ```
+
+4. In a second terminal, give Convex the same secret (once), then start the crawler:
+
+   ```sh
+   npx convex env set CRAWLER_SECRET your-random-text
+   npm run crawler
+   ```
+
+Paste a barcode (JAN) or a MyFigureCollection link in the search bar, or add a figure by hand, then press Search on its page. Without the crawler, searches wait in the queue until you start it. Run one crawler at a time.
+
+`env.example` lists every setting, including the optional Cloudinary one.
+
+## Shops
+
+The ten enabled shops are in `data/enabledShops.ts`. They were picked because their settings need no browser or proxy. `data/shops.ts` still has the settings of all the original shops, but many of the others block bots or need a browser, which this crawler doesn't have.
+
+When a shop changes its pages, its search fails or finds nothing. Update its selectors in `data/shops.ts`.
+
+## What was left out
+
+Accounts, watches and their emails, premium subscriptions, the admin pages, proxies and the Cloudflare browser. The `main` branch has the original code.
+
+**There is no login.** Anyone who can reach the site can add figures, start searches and hide results. Add accounts or a rate limit before making it public. Only the crawler, with its secret, can write prices.
+
+## Checks
+
+```sh
+npm test
+npm run typecheck
+npm run lint
+```

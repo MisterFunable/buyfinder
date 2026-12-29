@@ -1,145 +1,71 @@
-import Router, { useRouter } from 'next/router'
+import { useRouter } from 'next/router'
 import Link from 'next/link'
-import Image from 'next/image'
-import { useCallback, useEffect, useState } from 'react'
-import debounce from 'lodash/debounce'
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery } from 'convex/react'
+import { api } from '../../convex/_generated/api'
+import type { Id } from '../../convex/_generated/dataModel'
 import LoadingSpinner from '../_utils/LoadingSpinner'
-import { useLoading } from '../../store/LoadingContext'
+import FigureImage from '../_utils/FigureImage'
 import { useToast } from '../../store/ToastContext'
 import { barcodeRegex } from '../../mixins/barcodeRegex'
 import { mfcLinkRegex } from '../../mixins/mfcLinkRegex'
-import { Figure } from '../../types/Figure'
-import { imageSrcRegex } from '../../mixins/imageSrcRegex'
 import { useClick } from '../../store/ClickContext'
 
 export default function Search () {
   const router = useRouter()
-  const { isLoading, updateLoading } = useLoading()
   const { clickTarget } = useClick()
   const { updateToast } = useToast()
+  const find = useMutation(api.figures.find)
   const [query, setQuery] = useState('')
-  const [figureId, setFigureId] = useState<string | null>(null)
-  const [results, setResults] = useState<Figure[]>([])
+  const [searchedText, setSearchedText] = useState('')
   const [showResults, setShowResults] = useState(true)
-  const [watchForResults, setWatchForResults] = useState(false)
-  const [searchIsLoading, setSearchIsLoading] = useState(false)
-  const [loadingText, setLoadingText] = useState('')
+  const [jobId, setJobId] = useState<Id<'jobs'> | null>(null)
 
   const isHomePage = router.pathname === '/'
-  
-  const matchedMfcItem = (query.match(mfcLinkRegex) || [])[1]
-  const matchedJan = (query.match(barcodeRegex) || [])[0]
+  // A barcode or a MFC link points at one figure. Anything else is a text search.
+  const lookup = (query.match(mfcLinkRegex) || query.match(barcodeRegex) || [])[0]
 
-  const delayedSearch = useCallback(debounce((searchQuery) => searchFigures(searchQuery), 600), [])
+  const results = useQuery(api.figures.search, searchedText && !lookup ? { text: searchedText } : 'skip')
+  const importJob = useQuery(api.figures.importStatus, jobId ? { jobId } : 'skip')
+  const searchIsLoading = !!query && (searchedText !== query || results === undefined)
+  const isLoading = !!jobId
 
-  const getFigureId = async (url: string) => {
-    updateLoading(true)
-    setLoadingText('Retrieving figure info...')
-
-    try {
-      const res = await fetch(url)
-      const newFigureId = await res.json()
-
-      if (newFigureId !== figureId) {
-        setFigureId(newFigureId)
-      } else {
-        updateLoading(false)
-        setLoadingText('')
-      }
-    } catch (error) {
-      updateLoading(false)
-      setLoadingText('')
-      updateToast(`Something went wrong trying to parse the ${matchedJan ? 'JAN. Retry with a MFC link instead.' : 'link. Retry with a JAN instead.'}`, 'error')
-    }
-  }
-
-  async function searchFigures (searchQuery: string) {
-    if (searchIsLoading || matchedJan || matchedMfcItem) return
-
-    if (!searchQuery) {
-      setResults([])
-
-      return
-    }
-
-    setSearchIsLoading(true)
-
-    try {
-      const res = await fetch(`/api/figures/search?query=${searchQuery}`)
-      const searchResults = await res.json() as Figure[]
-
-      setResults(searchResults)
-    } catch (error) {
-      console.error('Error when searching for figures')
-    }
-
-    setSearchIsLoading(false)
-  }
-
-  function updateQuery (e: React.SyntheticEvent) {
-    const target = e.target as HTMLInputElement
-    const value = target.value
-
-    setQuery(value)
-    delayedSearch(value)
-  }
-
-  function setupGoToFirstResult (e: React.KeyboardEvent) {
-    if (e.key === 'Enter') !isLoading && results[0] ? goToFirstResult() : setWatchForResults(true)
-  }
-
-  function goToFirstResult () {
-    if (!results[0]) return
-
-    updateLoading(true)
-    setWatchForResults(false)
-    setFigureId(results[0].slug || results[0]._id.toString())
+  function goToFigure (figureId: string) {
+    setJobId(null)
+    setQuery('')
+    setSearchedText('')
+    router.push(`/figure/${figureId}`)
   }
 
   useEffect(() => {
-    if (!matchedMfcItem) return
+    const timer = setTimeout(() => setSearchedText(query), 300)
 
-    getFigureId(`/api/figures/mfc?item=${matchedMfcItem}`)
-  }, [matchedMfcItem])
-
-  useEffect(() => {
-    if (!matchedJan) return
-
-    getFigureId(`/api/figures/jan?jan=${matchedJan}`)
-  }, [matchedJan])
+    return () => clearTimeout(timer)
+  }, [query])
 
   useEffect(() => {
-    if (!figureId || figureId === router.query._id) return
+    if (!lookup) return
 
-    router.replace(`/figure/${figureId}`)
-  }, [figureId])
-
-  useEffect(() => {
-    if (watchForResults && results[0]) goToFirstResult()
-  }, [JSON.stringify(results)])
+    find({ input: lookup })
+      .then(({ figureId, jobId }) => figureId ? goToFigure(figureId) : setJobId(jobId))
+      .catch(() => updateToast('Couldn\'t look that figure up.', 'error'))
+  }, [lookup])
 
   useEffect(() => {
-    if (!clickTarget) return
+    if (importJob?.status === 'done' && importJob.figureId) goToFigure(importJob.figureId)
 
-    if (clickTarget.id === 'SearchComponent') {
-      setShowResults(true)
+    if (importJob?.status === 'failed') {
+      const jan = (query.match(barcodeRegex) || [])[0]
 
-      return
+      updateToast(importJob.error || 'Couldn\'t import that figure.', 'error')
+      setJobId(null)
+      setQuery('')
+      router.push(jan ? `/add?jan=${jan}` : '/add')
     }
+  }, [importJob?.status])
 
-    let currElement: Element | HTMLElement = clickTarget
-
-    while (currElement.parentElement) {
-      if (currElement.parentElement.id === 'SearchComponent') {
-        setShowResults(true)
-
-        return
-      }
-
-      currElement = currElement.parentElement
-    }
-
-    setShowResults(false)
+  useEffect(() => {
+    if (clickTarget) setShowResults(!!clickTarget.closest('#SearchComponent'))
   }, [clickTarget])
 
   return (
@@ -151,8 +77,8 @@ export default function Search () {
         className={`relative w-full p-2 rounded-lg ${!isHomePage ? 'shadow-inner bg-zinc-50 dark:bg-zinc-800' : 'shadow-md bg-white dark:bg-zinc-800'} z-20`}
         placeholder="Enter keywords, a JAN or a MFC link"
         value={query}
-        onKeyDown={setupGoToFirstResult}
-        onChange={updateQuery}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !searchIsLoading && results?.[0]) goToFigure(results[0]._id) }}
+        onChange={(e) => setQuery(e.target.value)}
         disabled={isLoading}
         autoComplete="off"
       />
@@ -160,14 +86,15 @@ export default function Search () {
         isLoading && (
           <p className={`absolute top-0 right-0 bottom-0 left-0 flex justify-center items-center p-2 rounded-md shadow-md italic text-zinc-700 dark:text-zinc-300 ${!isHomePage ? 'bg-zinc-100/80 dark:bg-zinc-900/80' : 'bg-zinc-50/80 dark:bg-black/80'} z-20`}>
             <LoadingSpinner />
-            <span className="ml-4">
-              {loadingText || 'Doing important stuff...'}
+            <span className="mx-4">
+              Getting the figure from MyFigureCollection...
             </span>
+            <button className="underline" onClick={() => { setJobId(null); setQuery('') }}>Cancel</button>
           </p>
         )
       }
       {
-        (showResults && !matchedMfcItem && !matchedJan && ((results && !!results.length) || !!query || searchIsLoading)) && (
+        (showResults && !lookup && !!query) && (
           <div className={`${!isHomePage ? 'top-14 md:top-0 md:pt-10 md:rounded-md' : 'top-0 pt-10 rounded-md'} absolute right-0 left-0 flex flex-col divide-y divide-zinc-200 dark:divide-zinc-700 shadow-md bg-zinc-50 dark:bg-zinc-800 z-10`}>
             {
               searchIsLoading ? (
@@ -180,34 +107,17 @@ export default function Search () {
                     {
                       results.map(result => (
                         <Link
-                          key={result._id.toString()}
-                          href={`/figure/${result.slug || result._id.toString()}`}
+                          key={result._id}
+                          href={`/figure/${result._id}`}
                           className="flex p-2 transition-colors text-black dark:text-white hover:bg-slate-200 hover:dark:bg-gray-600 hover:no-underline"
-                          onClick={() => updateLoading(true)}
+                          onClick={() => setQuery('')}
                         >
                           <figure className="w-14 h-12">
-                            <Image
-                              src={result.image && imageSrcRegex.test(result.image) ? result.image : '/404.jpg'}
-                              width={80}
-                              height={80}
-                              className="w-full h-full object-cover rounded-md"
-                              alt="Picture of the figure"
-                              priority
-                            />
+                            <FigureImage figure={result} size="small" className="w-full h-full object-cover rounded-md" />
                           </figure>
                           <h3 className="w-full my-auto px-2 line-clamp-1" title={result.name}>{result.name}</h3>
                         </Link>
                       ))
-                    }
-                    {
-                      results.length === 5 && (
-                        <Link
-                          href={`/figures?search=${query}`}
-                          className="flex p-2 transition-colors text-black dark:text-white hover:bg-slate-200 hover:dark:bg-gray-600 hover:no-underline"
-                        >
-                          <h3 className="w-full my-auto px-2 text-center text-sm">See more results</h3>
-                        </Link>
-                      )
                     }
                   </>
                 ) : (
@@ -218,8 +128,7 @@ export default function Search () {
               )
             }
             <div className={`${!isHomePage ? 'md:rounded-b-md' : 'rounded-b-md'} px-3 py-2 md:rounded-b-md text-sm text-white bg-slate-500 dark:bg-slate-600`}>
-              Not seeing what you&apos;re looking for? It might not be in our database yet. <br />
-              Try using a JAN or MFC link instead.
+              Not seeing it? Paste its barcode (JAN) or MyFigureCollection link, or <Link className="underline text-white" href="/add">add it by hand</Link>.
             </div>
           </div>
         )

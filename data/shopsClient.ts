@@ -1,6 +1,7 @@
 import type { ShopsClient } from '../types/Shops'
+import { ENABLED_SHOPS } from './enabledShops'
 
-export const shops: ShopsClient = {
+const allShops: ShopsClient = {
   amiami: {
     name: "AmiAmi",
     url: "https://www.amiami.com",
@@ -537,3 +538,5 @@ export const shops: ShopsClient = {
     searchByJAN: true
   }
 }
+
+export const shops: ShopsClient = Object.fromEntries(ENABLED_SHOPS.map(shop => [shop, allShops[shop]]))

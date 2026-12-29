@@ -1,0 +1,127 @@
+import { shops } from '../data/shops'
+import { barcodeRegex } from '../mixins/barcodeRegex'
+import getCurrency from '../lib/getCurrency'
+import getPriceValueFromString from '../lib/getPriceValueFromString'
+import figureReleaseDate from '../lib/figureReleaseDateForComparison'
+import { SearchTerm, Shop } from '../types/Shops'
+import { checkTitle, getAPIResults, getSearches } from './matching'
+import type { CrawlFigure, ParsedListing, UnparsedListing } from './types'
+
+const MAX_KEYWORD_SEARCHES = 4
+const TITLE_TERMS: SearchTerm[] = ['classification', 'origin', 'char', 'title', 'version', 'manufacturer', 'distributor']
+
+// True when the shop's own rules say it can't carry this item, so asking it is pointless
+export function shopCannotHave (figure: CrawlFigure, shop: Shop) {
+  if (shop.onlyTerms && !shop.onlyTerms.some(([term, regex]) => regex.test(figure[term as SearchTerm & keyof CrawlFigure] as string || ''))) return true
+
+  return !!shop.skipTerms?.some(([term, regex]) => regex.test(figure[term as SearchTerm & keyof CrawlFigure] as string || ''))
+}
+
+async function getQueries (figure: CrawlFigure, shop: Shop) {
+  const terms = shop.termsLang === 'jp' && Object.values(figure.jp).some(Boolean) ? figure.jp : figure
+  const jans = shop.searchTerms.includes('jan') ? [...new Set(figure.releases.flatMap(release => release.jan ? [release.jan] : []))] : []
+
+  if (jans.length && !shop.retryIfResults && !shop.retryIfNoResults) return { terms, queries: jans }
+
+  const keywords = await getSearches(terms, shop.searchTerms.filter(term => term !== 'jan'), figure, shop)
+  const unique = [...new Set(keywords.map(search => search.replaceAll(/[\u0300-\u036f]/g, '')).filter(Boolean))]
+
+  // A figure that was added by hand may only have a name
+  if (!unique.length && !jans.length) unique.push(figure.name)
+
+  return { terms, queries: [...jans, ...unique.slice(0, MAX_KEYWORD_SEARCHES)] }
+}
+
+export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: Record<string, number> | null): Promise<ParsedListing[]> {
+  const shop = shops[shopKey]
+
+  if (!shop?.hasAPI) throw new Error(`${shopKey} can't be searched without a browser`)
+  if (shopCannotHave(figure, shop)) return []
+
+  const { terms, queries } = await getQueries(figure, shop)
+  const accepted: UnparsedListing[] = []
+
+  for (const [index, query] of queries.entries()) {
+    const isJan = barcodeRegex.test(query)
+
+    // Keywords are a fallback for when the barcode finds nothing
+    if (!isJan && accepted.length && !shop.retryIfResults) break
+
+    if (index > 0) await new Promise(resolve => setTimeout(resolve, shop.waitBetweenSearches || 1000))
+
+    const text = shop.searchTermsJoin ? query.replaceAll(/\s/g, shop.searchTermsJoin) : query
+    let results = await getAPIResults(shop, figure, text)
+
+    if (shop.retryWithRoute) results = [...results, ...await getAPIResults(shop, figure, text, true)]
+
+    for (const result of results) {
+      if (figure.wrongUrls?.includes(result.url)) continue
+
+      const [barcodeInUrl] = barcodeRegex.exec(result.url) || []
+
+      if (barcodeInUrl && isJan && shop.checkUrlIfJan) {
+        if (!queries.includes(barcodeInUrl)) continue
+      } else if (!isJan || shop.checkTitleIfJan) {
+        const references = await getSearches(terms, shop.stringSimilarity || TITLE_TERMS, figure, shop)
+
+        if (!await checkTitle(result.title, figure, shop, references)) continue
+      }
+
+      accepted.push({ ...result, isAccurate: shop.isAccurate ? true : isJan })
+    }
+  }
+
+  return parseListings(figure, shop, accepted, perJpy)
+}
+
+export function parseListings (figure: CrawlFigure, shop: Shop, results: UnparsedListing[], perJpy: Record<string, number> | null): ParsedListing[] {
+  const releaseDates = figure.releases.flatMap(release => release.date ? [figureReleaseDate(release.date).getTime()] : []).filter(time => !isNaN(time))
+  const isUnreleased = releaseDates.length > 0 && Math.min(...releaseDates) > Date.now()
+  const listings = new Map<string, ParsedListing>()
+
+  for (const result of results) {
+    const price = getPriceValueFromString(result.price)
+
+    if (!price) continue
+
+    // Nobody can sell a used copy before the release: it's another item
+    if (result.condition === 'used' && isUnreleased) continue
+
+    const listing: ParsedListing = {
+      title: result.title,
+      price,
+      currency: getCurrency(result.price, result.currency),
+      url: result.url,
+      condition: result.condition,
+      seller: result.seller,
+      isDomesticShippingOnly: result.isDomesticShippingOnly,
+      isAccurate: result.isAccurate,
+      priceIsTBD: result.priceIsTBD
+    }
+
+    if (shop.checkForBootlegs && isSuspiciouslyCheap(figure, listing, perJpy)) continue
+
+    const key = `${listing.url} ${listing.seller || ''} ${listing.condition}`
+    const previous = listings.get(key)
+
+    if (!previous || listing.price < previous.price) listings.set(key, listing)
+  }
+
+  const all = [...listings.values()]
+
+  if (!shop.ignoreUsedIfMoreExpensive) return all
+
+  const newPrices = all.filter(listing => listing.condition === 'new').map(listing => listing.price)
+
+  return newPrices.length ? all.filter(listing => listing.condition === 'new' || listing.price < Math.min(...newPrices)) : all
+}
+
+function isSuspiciouslyCheap (figure: CrawlFigure, listing: ParsedListing, perJpy: Record<string, number> | null) {
+  const release = figure.releases.find(release => !!release.price)
+  const rate = (currency: string) => currency === 'JPY' ? 1 : perJpy?.[currency]
+  const listingRate = rate(listing.currency)
+  const releaseRate = rate(release?.currency?.toUpperCase() || 'JPY')
+  const usualPrice = figure.averagePrice || (release?.price && releaseRate ? release.price / releaseRate : undefined)
+
+  return !!usualPrice && !!listingRate && listing.price / listingRate <= usualPrice / 4
+}

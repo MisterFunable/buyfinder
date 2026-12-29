@@ -3,7 +3,7 @@ import React, { useEffect } from 'react'
 import type { AppProps } from 'next/app'
 import Head from 'next/head'
 import Router from 'next/router'
-import { SessionProvider } from 'next-auth/react'
+import { ConvexProvider, ConvexReactClient } from 'convex/react'
 import { config } from '@fortawesome/fontawesome-svg-core'
 import '@fortawesome/fontawesome-svg-core/styles.css'
 import { StoreProvider } from '../store/StoreProvider'
@@ -16,7 +16,10 @@ TimeAgo.addDefaultLocale(en)
 
 config.autoAddCss = false
 
-function App({ Component, pageProps: { session, ...pageProps } }: AppProps) {
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
+const convex = convexUrl ? new ConvexReactClient(convexUrl) : null
+
+function App({ Component, pageProps }: AppProps) {
   const [loading, setLoading] = React.useState(false)
 
   useEffect(() => {
@@ -39,24 +42,20 @@ function App({ Component, pageProps: { session, ...pageProps } }: AppProps) {
     }
   }, [])
 
+  if (!convex) return <p className="p-4">Set NEXT_PUBLIC_CONVEX_URL first. The README explains how.</p>
+
   return (
     <React.StrictMode>
       <Head>
-        <meta name="description" content="Helps you find the best places to buy anime figures online by searching over 50 websites at once and comparing prices." />
-        <meta property="og:image" content={`${process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_DEV_APP_URL : process.env.NEXT_PUBLIC_PROD_APP_URL}/apple-touch-icon.png`} />
-        <meta property="og:url" content="https://buyfinder.moe" />
-        <meta property="og:site_name" content="buyfinder" />
-        <meta property="og:type" content="website" />
+        <meta name="description" content="Search several anime figure shops at once and compare their prices." />
         <meta name="viewport" content="width=device-width,initial-scale=0.9" />
-        <meta name="twitter:card" content="app"></meta>
-        <meta name="twitter:creator" content="@alheak1"></meta>
-        <link rel="apple-touch-icon" sizes="180x180" href={`${process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_DEV_APP_URL : process.env.NEXT_PUBLIC_PROD_APP_URL}/apple-touch-icon.png`} />
-        <link rel="icon" type="image/png" sizes="32x32" href={`${process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_DEV_APP_URL : process.env.NEXT_PUBLIC_PROD_APP_URL}/favicon-32x32.png`} />
-        <link rel="icon" type="image/png" sizes="16x16" href={`${process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_DEV_APP_URL : process.env.NEXT_PUBLIC_PROD_APP_URL}/favicon-16x16.png`} />
-        <link rel="manifest" href={`${process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_DEV_APP_URL : process.env.NEXT_PUBLIC_PROD_APP_URL}/site.webmanifest`} />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+        <link rel="manifest" href="/site.webmanifest" />
       </Head>
 
-      <SessionProvider session={session}>
+      <ConvexProvider client={convex}>
         <StoreProvider>
           <Layout>
             {
@@ -67,7 +66,7 @@ function App({ Component, pageProps: { session, ...pageProps } }: AppProps) {
             <Component {...pageProps} />
           </Layout>
         </StoreProvider>
-      </SessionProvider>
+      </ConvexProvider>
     </React.StrictMode>
   )
 }

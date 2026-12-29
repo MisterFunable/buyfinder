@@ -1,5 +1,5 @@
 
-import type { CookieData, PuppeteerLifeCycleEvent } from 'rebrowser-puppeteer'
+import type { CookieData, PuppeteerLifeCycleEvent } from 'puppeteer-core'
 
 export type SearchLanguages = 'jp'
 

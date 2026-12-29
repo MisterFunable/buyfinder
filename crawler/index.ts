@@ -1,381 +1,115 @@
-import express, { Request, Response } from 'express'
-import dotenv from 'dotenv'
-import { Queue, QueueEvents, Job, JobJson } from 'bullmq'
-import { WorkerJob, ListingWorkerJob, FigureWorkerJob, MfcLinkWorkerJob } from '../types/WorkerJob'
+import axios from 'axios'
+import { ConvexClient } from 'convex/browser'
+import { api } from '../convex/_generated/api'
 import { shops } from '../data/shops'
-import redis from '../api/utils/redisClient'
+import { importFigure } from './mfc'
+import { searchShop } from './shopSearch'
 
-dotenv.config()
+const ONE_DAY = 1000 * 60 * 60 * 24
+const HEARTBEAT = 1000 * 60
+const MAX_PARALLEL_JOBS = 3
 
-const app = express()
+const url = process.env.NEXT_PUBLIC_CONVEX_URL
+const secret = process.env.CRAWLER_SECRET || ''
 
-app.use(express.json())
-
-const redisOptions = {
-  host: process.env.REDIS_HOST || 'localhost',
-  port: parseInt(process.env.REDIS_PORT || '6379'),
-  username: process.env.REDIS_USERNAME,
-  password: process.env.REDIS_PASSWORD
+if (!url || !secret) {
+  console.error('Set NEXT_PUBLIC_CONVEX_URL and CRAWLER_SECRET in .env.local. See the README.')
+  process.exit(1)
 }
 
-const queues: { [key: string]: Queue<any, any, string> } = {
-  listingsQueue: new Queue('listingsQueue', {
-    connection: redisOptions,
-    defaultJobOptions: {
-      attempts: 1,
-      removeOnComplete: true,
-      removeOnFail: true
-    }
-  }),
-  figuresQueue: new Queue('figuresQueue', {
-    connection: redisOptions,
-    // defaultJobOptions: {
-    //   attempts: 1,
-    //   removeOnComplete: true,
-    //   removeOnFail: true
-    // }
-  }),
-  mfcLinksQueue: new Queue('mfcLinksQueue', {
-    connection: redisOptions,
-    // defaultJobOptions: {
-    //   attempts: 2,
-    //   removeOnComplete: true,
-    //   removeOnFail: true
-    // }
-  })
-}
+const convex = new ConvexClient(url)
 
-const events: { [key: string]: QueueEvents } = {
-  listingsEvent: new QueueEvents(queues.listingsQueue.name, {
-    connection: redisOptions
-  }),
-  figuresEvent: new QueueEvents(queues.figuresQueue.name, {
-    connection: redisOptions
-  }),
-  mfcLinksEvent: new QueueEvents(queues.mfcLinksQueue.name, {
-    connection: redisOptions
-  })
-}
+let running = 0
 
-const activeJobs: { [key: string]: Map<string, string> } = {}
+async function updateRates () {
+  try {
+    const { data } = await axios.get(process.env.RATES_URL || 'https://open.er-api.com/v6/latest/JPY', { timeout: 10_000 })
 
-for (const shop in shops) {
-  if (Object.prototype.hasOwnProperty.call(shops, shop)) {
-    const queueName = `${shop}Queue`
+    if (!data.rates?.JPY) throw new Error('unexpected answer')
 
-    queues[queueName] = new Queue(queueName, {
-      connection: redisOptions,
-      defaultJobOptions: {
-        attempts: 1,
-        removeOnComplete: true,
-        removeOnFail: true
-      }
-    })
-
-    const eventsName = `${shop}Events`
-
-    events[eventsName] = new QueueEvents(queueName, {
-      connection: redisOptions
-    })
-
-    activeJobs[shop] = new Map()
+    await convex.mutation(api.crawler.setRates, { secret, perJpy: data.rates })
+    console.log('Exchange rates updated')
+  } catch (error) {
+    console.warn(`Couldn't update the exchange rates: ${(error as Error).message}`)
   }
 }
 
-app.post('/getListings', async (req: Request, res: Response) => {
+async function beat (starting = false) {
+  const ratesUpdatedAt = await convex.mutation(api.crawler.heartbeat, { secret, starting })
+
+  if (ratesUpdatedAt + ONE_DAY < Date.now()) await updateRates()
+}
+
+type Job = Exclude<Awaited<ReturnType<typeof claim>>, null>
+
+const claim = () => convex.mutation(api.crawler.claim, { secret })
+
+async function run (job: Job) {
+  if (job.type === 'gone') return
+
+  const label = job.type === 'shop' ? `${shops[job.shop].name}: ${job.figure.name}` : `Import ${job.input}`
+  const startedAt = Date.now()
+  const took = () => `${((Date.now() - startedAt) / 1000).toFixed(1)}s`
+
   try {
-    const data: WorkerJob = { type: 'listings', ...req.body }
-    const figureId = data.figure._id.toString()
-    const shop = shops[data.shop].mirrorShop || data.shop
-    const queueName = `${shop}Queue`
-    const eventsName = `${shop}Events`
-    const queue = queues[queueName]
-    const queueEvents = events[eventsName]
-    const figuresInQueue = activeJobs[shop]
+    if (job.type === 'shop') {
+      const listings = await searchShop(job.figure, job.shop, job.perJpy)
 
-    let jobId = figuresInQueue.get(figureId)
-
-    if (jobId) {
-      // console.log(`A job for ${figureId} in ${shop} already exists: #${jobId}`)
+      await convex.mutation(api.crawler.completeShop, { secret, jobId: job.jobId, listings })
+      console.log(`✓ ${label} (${listings.length} found, ${took()})`)
     } else {
-      const localPageCount = parseInt((await redis.get('localPageCount')) || '0')
+      const figure = await importFigure(job.input)
 
-      // console.log('Current local page count:', localPageCount)
+      await convex.mutation(api.crawler.completeFigure, { secret, jobId: job.jobId, figure })
+      console.log(`✓ ${label}: ${figure.name} (${took()})`)
+    }
+  } catch (error) {
+    const message = (error as Error).message
 
-      if (localPageCount > 18) data.useCloud = true
+    console.error(`✗ ${label} (${took()}): ${message}`)
+    await convex.mutation(api.crawler.fail, { secret, jobId: job.jobId, error: message })
+  }
+}
 
-      const newJob = await Job.create(queue, shop, data, {
-        priority: data.priority || 1
+// Takes jobs until the queue is empty or enough of them are running
+async function pump () {
+  while (running < MAX_PARALLEL_JOBS) {
+    running++
+
+    const job = await claim().catch(error => {
+      console.error(`Couldn't take a job: ${error.message}`)
+
+      return null
+    })
+
+    if (!job) {
+      running--
+
+      return
+    }
+
+    run(job)
+      .catch(error => console.error(error.message))
+      .finally(() => {
+        running--
+        pump()
       })
-
-      jobId = newJob.id as string
-
-      figuresInQueue.set(figureId, jobId)
-
-      // console.log(`Job #${jobId} received: ${data.shop}/${data.figure.name || data.figure._id.toString()}`)
-    }
-
-    queueEvents.on('completed', async ({ jobId: completedJobId }) => {
-      if (completedJobId !== jobId) return
-
-      figuresInQueue.delete(figureId)
-
-      const result = await Job.fromId(queue, completedJobId)
-
-      // console.log(`Job #${jobId} for ${figureId} in ${shop} completed: `, result?.returnvalue)
-
-      if (result) res.status(200).json(result.returnvalue)
-    })
-
-    queueEvents.on('failed', async ({ jobId: failedJobId, failedReason }) => {
-      if (failedJobId !== jobId) return
-
-      figuresInQueue.delete(figureId)
-
-      console.error(`Job #${jobId} for ${figureId} in ${shop} failed: `, failedReason)
-
-      res.status(500).end()
-    })
-  } catch (error) {
-    console.error('An error occured during a crawling job: ', error)
-
-    res.status(500).end()
   }
-})
-
-const listingsQueueEvents = new QueueEvents(queues.listingsQueue.name, {
-  connection: redisOptions
-})
-
-const listingsInQueue = new Map()
-
-app.post('/checkListing', async (req: Request, res: Response) => {
-  try {
-    const data: ListingWorkerJob = { type: 'listing', ...req.body }
-    const mapKey = data.listing.url
-    let jobId = listingsInQueue.get(mapKey)
-
-    if (jobId) {
-      // console.log(`A job for listing ${mapKey} already exists: #${jobId}`)
-    } else {
-      const newJob = await Job.create(queues.listingsQueue, 'listings', data)
-
-      jobId = newJob.id
-
-      listingsInQueue.set(mapKey, jobId)
-
-      // console.log(`Job #${jobId} received for listing ${data.listing.url}`)
-    }
-
-    listingsQueueEvents.on('completed', async ({ jobId: completedJobId }) => {
-      if (completedJobId !== jobId) return
-
-      listingsInQueue.delete(mapKey)
-
-      const result = await Job.fromId(queues.listingsQueue, completedJobId)
-
-      // console.log(`Job #${jobId} completed: `, result?.returnvalue)
-
-      if (result) res.status(200).json(result.returnvalue)
-    })
-
-    listingsQueueEvents.on('failed', async ({ jobId: failedJobId, failedReason }) => {
-      if (failedJobId !== jobId) return
-
-      listingsInQueue.delete(mapKey)
-
-      console.error(`Job #${jobId} failed: `, failedReason)
-
-      res.status(500).end()
-    })
-  } catch (error) {
-    console.error('An error occured during a crawling job: ', error)
-
-    res.status(500).end()
-  }
-})
-
-const figuresQueueEvents = new QueueEvents(queues.figuresQueue.name, {
-  connection: redisOptions
-})
-
-const figuresInQueue = new Map()
-
-app.post('/getFigureInfo', async (req: Request, res: Response) => {
-  try {
-    const data: FigureWorkerJob = { type: 'figure', ...req.body }
-    const mapKey = data.mfcLink
-
-    let jobId = figuresInQueue.get(mapKey)
-
-    if (jobId) {
-      // console.log(`A job for figure ${mapKey} already exists: #${jobId}`)
-    } else {
-      const newJob = await Job.create(queues.figuresQueue, 'figures', data)
-
-      jobId = newJob.id
-
-      figuresInQueue.set(mapKey, jobId)
-
-      // console.log(`Job #${jobId} received for figure ${data.mfcLink}`)
-    }
-
-    figuresQueueEvents.on('completed', async ({ jobId: completedJobId }) => {
-      if (completedJobId !== jobId) return
-
-      figuresInQueue.delete(mapKey)
-
-      const result = await Job.fromId(queues.figuresQueue, completedJobId)
-
-      // console.log(`Job #${jobId} completed: `, result?.returnvalue)
-
-      if (result) res.status(200).json(result.returnvalue)
-    })
-
-    figuresQueueEvents.on('failed', async ({ jobId: failedJobId, failedReason }) => {
-      if (failedJobId !== jobId) return
-
-      figuresInQueue.delete(mapKey)
-
-      console.error(`Job #${jobId} failed: `, failedReason)
-
-      res.status(500).end()
-    })
-  } catch (error) {
-    console.error('An error occured during a scraping job: ', error)
-
-    res.status(500).end()
-  }
-})
-
-const mfcLinksQueueEvents = new QueueEvents(queues.mfcLinksQueue.name, {
-  connection: redisOptions
-})
-
-const mfcLinksInQueue = new Map()
-
-app.post('/getMfcLink', async (req: Request, res: Response) => {
-  try {
-    const data: MfcLinkWorkerJob = { type: 'mfcLink', ...req.body }
-    const mapKey = data.jan
-
-    let jobId = mfcLinksInQueue.get(mapKey)
-
-    if (jobId) {
-      // console.log(`A job for mfcLink ${mapKey} already exists: #${jobId}`)
-    } else {
-      const newJob = await Job.create(queues.mfcLinksQueue, 'mfcLinks', data)
-
-      jobId = newJob.id
-
-      mfcLinksInQueue.set(mapKey, jobId)
-
-      // console.log(`Job #${jobId} received for jan ${data.jan}`)
-    }
-
-    mfcLinksQueueEvents.on('completed', async ({ jobId: completedJobId }) => {
-      if (completedJobId !== jobId) return
-
-      mfcLinksInQueue.delete(mapKey)
-
-      const result = await Job.fromId(queues.mfcLinksQueue, completedJobId)
-
-      // console.log(`Job #${jobId} completed: `, result?.returnvalue)
-
-      if (result) res.status(200).json(result.returnvalue)
-    })
-
-    mfcLinksQueueEvents.on('failed', async ({ jobId: failedJobId, failedReason }) => {
-      if (failedJobId !== jobId) return
-
-      mfcLinksInQueue.delete(mapKey)
-
-      console.error(`Job #${jobId} failed: `, failedReason)
-
-      res.status(500).end()
-    })
-  } catch (error) {
-    console.error('An error occured during a MFC link job: ', error)
-
-    res.status(500).end()
-  }
-})
-
-app.get('/getQueues', async (req: Request, res: Response) => {
-  const jobs: { [key: string]: JobJson[] } = {
-    active: [],
-    delayed: [],
-    waiting: []
-  }
-
-  const queueNames = [
-    ...Object.keys(shops).map(shop => `${shop}Queue`),
-    'listingsQueue',
-    'figuresQueue',
-    'mfcLinksQueue'
-  ]
-
-  for (let i = 0; i < queueNames.length; i++) {
-    const queueName = queueNames[i]
-    const queue = queues[queueName]
-
-    try {
-      const activeJobs = (await queue.getActive()).map(job => job.asJSON())
-      const delayedJobs = (await queue.getDelayed()).map(job => job.asJSON())
-      const waitingJobs = (await queue.getWaiting()).map(job => job.asJSON())
-
-      jobs.active = [...jobs.active, ...activeJobs]
-      jobs.delayed = [...jobs.delayed, ...delayedJobs]
-      jobs.waiting = [...jobs.waiting, ...waitingJobs]
-    } catch (error) {
-      console.error('An error occured trying to get the queue', queueName, ':', error)
-    }
-  }
-
-  res.status(200).json(jobs)
-
-  return
-})
-
-app.get('/clearQueue', async (req: Request, res: Response) => {
-  if (!req.query.shop) {
-    res.status(500).end()
-
-    return
-  }
-
-  try {
-    const queueName = `${req.query.shop}Queue`
-    const queue = queues[queueName]
-
-    await queue.drain(true)
-
-    res.status(200).end()
-
-    return 
-  } catch (error) {
-    console.error('An error occured trying to clear the queue for shop', req.query.shop, ':', error)
-
-    res.status(500).end()
-  }
-})
-
-app.get('/clearFiguresQueue', async (req: Request, res: Response) => {
-  try {
-    const queue = queues.figuresQueue
-
-    await queue.drain(true)
-
-    res.status(200).end()
-
-    return 
-  } catch (error) {
-    console.error('An error occured trying to clear the figures queue:', error)
-
-    res.status(500).end()
-  }
-})
-
-app.listen(8000, () => {
-  // console.log('Crawler listening on port 8000')
+}
+
+async function main () {
+  await beat(true)
+
+  setInterval(() => beat().catch(error => console.error(error.message)), HEARTBEAT)
+  convex.onUpdate(api.crawler.nextJob, { secret }, jobId => { if (jobId) pump() }, error => {
+    console.error(error.message)
+    process.exit(1)
+  })
+
+  console.log('Crawler ready. It only searches when you ask on the website. Press Ctrl+C to stop.')
+}
+
+main().catch(error => {
+  console.error(error.message)
+  process.exit(1)
 })
