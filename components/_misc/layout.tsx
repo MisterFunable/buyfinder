@@ -17,6 +17,7 @@ export default function Layout ({ children }: { children: React.ReactNode }) {
       <footer className="bg-white text-sm shadow-md dark:bg-zinc-800">
         <ul className="page flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-4">
           <li><Link href="/about">About</Link></li>
+          <li><Link href="/privacy">Privacy</Link></li>
           <li><a href="https://github.com/Alheak/buyfinder" target="_blank" rel="noreferrer">Based on buyfinder by Alheak</a></li>
           <li><a href="https://github.com/MisterFunable/buyfinder" target="_blank" rel="noreferrer">Source code</a></li>
           <li><a href="https://mechenable.com">Metal Build manuals</a></li>
