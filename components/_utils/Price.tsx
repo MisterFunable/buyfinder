@@ -1,18 +1,23 @@
-import getSymbolFromCurrency from "currency-symbol-map"
+import formatPrice from "../../lib/formatPrice"
 import { useCurrency } from "../../store/CurrencyContext"
-import LoadingSpinner from "./LoadingSpinner"
 
-export default function PriceDisplay ({ price, currencyFrom = 'JPY' }: { price: number, currencyFrom?: string }) {
+// `showOriginal` adds the shop's own price when it had to be converted
+export default function PriceDisplay ({ price, currencyFrom = 'JPY', showOriginal }: { price: number, currencyFrom?: string, showOriginal?: boolean }) {
   const { currency, currencyIsLoading, convert } = useCurrency()
 
-  if (currencyIsLoading) return <LoadingSpinner />
+  if (currencyIsLoading) return <span className="skeleton inline-block h-4 w-14" />
 
-  const converted = convert(price, currencyFrom)
-  const shownCurrency = converted === null ? currencyFrom : currency
+  const from = currencyFrom.toUpperCase()
+  const converted = from === currency ? null : convert(price, from)
 
   return (
-    <span>
-      {getSymbolFromCurrency(shownCurrency) || `${shownCurrency} `}{Math.round(converted ?? price)}
+    <span className="tabular-nums">
+      {converted === null ? formatPrice(price, from, true) : formatPrice(converted, currency)}
+      {
+        showOriginal && converted !== null && (
+          <span className="muted block text-xs font-normal">{formatPrice(price, from, true)} {from}</span>
+        )
+      }
     </span>
   )
 }

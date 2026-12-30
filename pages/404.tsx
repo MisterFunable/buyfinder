@@ -1,4 +1,5 @@
 import Head from 'next/head'
+import Link from 'next/link'
 
 export default function NotFound() {
   return (
@@ -7,8 +8,11 @@ export default function NotFound() {
         <title>404 - buyfinder</title>
       </Head>
 
-      <div className="container flex items-center justify-center max-w-sm w-full min-h-s-screen mx-auto pt-12 pb-4 px-4">
-        <h1 className="text-4xl my-8 text-center">Page not found.</h1>
+      <div className="page flex flex-col items-center gap-6 py-12 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/404.jpg" alt="" className="h-72 rounded-lg shadow-md" />
+        <h1 className="text-3xl font-bold">Page not found.</h1>
+        <Link className="underline" href="/figures">Browse all figures</Link>
       </div>
     </>
   )

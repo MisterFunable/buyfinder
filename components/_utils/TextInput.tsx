@@ -1,60 +1,30 @@
-import React from "react";
-
-export default function TextInput (
-  {
-    title,
-    value,
-    name,
-    type = 'text',
-    placeholder = '',
-    className,
-    bgColor = 'bg-white dark:bg-zinc-700',
-    standalone = true,
-    required,
-    disabled,
-    update,
-    enter,
-    focus
-  }: {
-    title?: string,
-    value: string,
-    name: string,
-    type: string,
-    placeholder?: string,
-    className?: string,
-    bgColor?: string,
-    standalone?: boolean,
-    required?: boolean,
-    disabled?: boolean,
-    update: (value: string) => void,
-    enter?: () => void,
-    focus?: () => void
-  }) {
-  function checkKeyPressed (e: React.KeyboardEvent) {
-    if (enter !== undefined && e.key === 'Enter') enter()
-  }
-
+export default function TextInput ({ title, hint, value, name, type = 'text', placeholder = '', required, disabled, update }: {
+  title: string,
+  hint?: string,
+  value: string,
+  name: string,
+  type?: string,
+  placeholder?: string,
+  required?: boolean,
+  disabled?: boolean,
+  update: (value: string) => void
+}) {
   return (
-    <div className={`flex flex-col ${className}`}>
-      {
-        !!title && (
-          <label htmlFor={name}>
-            {title}
-          </label>
-        )
-      }
+    <div className="flex flex-col gap-1">
+      <label htmlFor={name} className="font-bold">{title}</label>
       <input
+        id={name}
         type={type}
         name={name}
-        className={`${standalone ? 'h-8' : 'h-full'} px-2 shadow-inner rounded-md ${bgColor}`}
+        className="h-10 rounded-md border border-zinc-300 bg-white px-3 shadow-inner placeholder:text-zinc-500 dark:border-zinc-600 dark:bg-zinc-700 dark:placeholder:text-zinc-400"
         value={value}
         placeholder={placeholder}
         required={required}
         disabled={disabled}
+        aria-describedby={hint ? `${name}-hint` : undefined}
         onChange={(e) => update(e.target.value)}
-        onKeyDown={(e) => checkKeyPressed(e)}
-        onFocus={focus}
       />
+      {!!hint && <p id={`${name}-hint`} className="muted text-sm">{hint}</p>}
     </div>
   )
 }

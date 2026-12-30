@@ -21,7 +21,7 @@ export default function CrawlerNotice () {
   if (lastSeen === undefined || (lastSeen !== null && lastSeen + OFFLINE_AFTER > now)) return null
 
   return (
-    <div className="container mx-auto px-3 pt-4">
+    <div className="page pt-4">
       <Notice type="warning" fullWidth>
         The crawler isn&apos;t running, so new searches will wait. Start it on your computer with <code>npm run crawler</code>.
       </Notice>

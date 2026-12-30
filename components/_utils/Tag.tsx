@@ -1,7 +1,11 @@
-export default function Tag ({ text, color = 'text-white', bgColor = 'bg-sky-700', className = '', fontSize = 'text-sm' }: { text: string, color?: string, bgColor?: string, className?: string, fontSize?: string }) {
+export default function Tag ({ text, bgColor = 'bg-sky-700' }: { text: string, bgColor?: string }) {
   return (
-    <span className={`h-min px-2 py-1 shadow-sm rounded-lg ${fontSize} ${color} ${bgColor} ${className}`}>
+    <span className={`inline-block h-min whitespace-nowrap rounded-lg px-2 py-0.5 text-sm text-white shadow-sm ${bgColor}`}>
       {text}
     </span>
   )
 }
+
+export const ConditionTag = ({ condition }: { condition: 'new' | 'used' }) => (
+  condition === 'used' ? <Tag text="Used" bgColor="bg-yellow-700" /> : <Tag text="New" />
+)

@@ -8,13 +8,13 @@ export default function Notice ({ children, type = 'info', fullWidth = false, po
         return 'text-slate-800 dark:text-slate-100 bg-slate-200 dark:bg-slate-700'
 
       case 'info-light':
-        return 'text-sky-900 bg-sky-200'
+        return 'text-sky-950 bg-sky-100 dark:text-sky-50 dark:bg-sky-950'
 
       case 'success':
-        return 'text-white bg-green-600'
+        return 'text-white bg-green-700'
 
       case 'warning':
-        return 'text-white bg-yellow-600'
+        return 'text-yellow-950 bg-yellow-200 dark:text-yellow-50 dark:bg-yellow-900'
 
       case 'danger':
         return 'text-white bg-red-600'
@@ -27,13 +27,13 @@ export default function Notice ({ children, type = 'info', fullWidth = false, po
         return 'text-white bg-slate-400 dark:bg-slate-800'
 
       case 'info-light':
-        return 'text-white bg-sky-500'
+        return 'text-white bg-sky-700'
 
       case 'success':
         return 'text-white bg-green-800'
 
       case 'warning':
-        return 'text-white bg-yellow-800'
+        return 'text-white bg-yellow-700'
 
       case 'danger':
         return 'text-white bg-red-800'
@@ -69,7 +69,7 @@ export default function Notice ({ children, type = 'info', fullWidth = false, po
         )
       }
       <div className={`flex ${position === 'top' ? 'flex-col' : ''}`}>
-        <figure className={`flex justify-center items-center ${position === 'top' ? 'w-full p-2 rounded-t-md' : 'w-min p-4 rounded-l-md'} ${sideColor()}`}>
+        <figure className={`flex justify-center items-center ${position === 'top' ? 'w-full p-2 rounded-t-md' : 'shrink-0 px-4 rounded-l-md'} ${sideColor()}`}>
           <FontAwesomeIcon icon={icon()} />
         </figure>
         <div className={`w-full p-3 ${colors()} ${position === 'top' ? 'rounded-b-md' : 'rounded-r-md'}`}>

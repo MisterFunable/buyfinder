@@ -1,12 +1,13 @@
 import Head from 'next/head'
+import Link from 'next/link'
 import { usePaginatedQuery } from 'convex/react'
 import { api } from '../../convex/_generated/api'
-import FigureCard from '../../components/Figures/FigureCard'
+import { FigureTile, FigureTileSkeletons, FIGURE_GRID } from '../../components/Figures/FigureCard'
 import Button from '../../components/_utils/Button'
-import LoadingSpinner from '../../components/_utils/LoadingSpinner'
 
 export default function Figures () {
-  const { results, status, loadMore } = usePaginatedQuery(api.figures.list, {}, { initialNumItems: 24 })
+  const { results, status, loadMore } = usePaginatedQuery(api.figures.list, {}, { initialNumItems: 30 })
+  const isLoading = status === 'LoadingFirstPage' || status === 'LoadingMore'
 
   return (
     <>
@@ -14,16 +15,19 @@ export default function Figures () {
         <title>Browse - buyfinder</title>
       </Head>
 
-      <div className="container mx-auto p-4">
-        <h1 className="mb-4 text-3xl">Figures</h1>
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-          {results.map(figure => <FigureCard key={figure._id} figure={figure} />)}
+      <div className="page py-8">
+        <h1 className="text-3xl font-bold">Figures</h1>
+        <p className="muted mb-6 mt-1">Newest first. Prices are the lowest from each figure&apos;s last search.</p>
+        <div className={FIGURE_GRID}>
+          {results.map(figure => <FigureTile key={figure._id} figure={figure} />)}
+          {isLoading && <FigureTileSkeletons count={10} />}
         </div>
-        {status === 'Exhausted' && !results.length && <p className="text-zinc-500">No figures yet. Search for one by its barcode, or add one by hand.</p>}
-        <div className="flex justify-center my-4">
-          {status === 'CanLoadMore' && <Button action={() => loadMore(24)}>Show more</Button>}
-          {(status === 'LoadingFirstPage' || status === 'LoadingMore') && <LoadingSpinner />}
-        </div>
+        {
+          status === 'Exhausted' && !results.length && (
+            <p className="card px-4 py-10 text-center">No figures yet. Paste a barcode in the search bar, or <Link className="underline" href="/add">add the first one by hand</Link>.</p>
+          )
+        }
+        {status === 'CanLoadMore' && <div className="mt-8 flex justify-center"><Button action={() => loadMore(30)}>Show more</Button></div>}
       </div>
     </>
   )

@@ -1,3 +1,4 @@
+import '@fontsource-variable/nunito'
 import '../styles/globals.scss'
 import React, { useEffect } from 'react'
 import type { AppProps } from 'next/app'
@@ -48,7 +49,7 @@ function App({ Component, pageProps }: AppProps) {
     <React.StrictMode>
       <Head>
         <meta name="description" content="Search several anime figure shops at once and compare their prices." />
-        <meta name="viewport" content="width=device-width,initial-scale=0.9" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />

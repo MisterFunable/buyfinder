@@ -49,15 +49,15 @@ export const requestSearch = mutation({
   }
 })
 
-// Hides a wrong result, now and in later searches
+// Hides a wrong result, now and in later searches, or brings it back
 export const markWrong = mutation({
-  args: { listingId: v.id('listings') },
-  handler: async (ctx, { listingId }) => {
+  args: { listingId: v.id('listings'), isWrong: v.optional(v.boolean()) },
+  handler: async (ctx, { listingId, isWrong = true }) => {
     const listing = await ctx.db.get(listingId)
 
     if (!listing) return
 
-    await ctx.db.patch(listingId, { isWrong: true })
+    await ctx.db.patch(listingId, { isWrong })
     await updatePriceData(ctx, listing.figureId)
   }
 })

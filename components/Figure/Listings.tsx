@@ -14,9 +14,15 @@ import SearchedShops from "../Navbar/SearchedShops"
 import Button from "../_utils/Button"
 import LoadingSpinner from "../_utils/LoadingSpinner"
 import Modal from "../_utils/Modal"
-import ShopListing from "./ShopListing"
+import ShopFlag from "../_utils/ShopFlag"
+import BestPrices from "./BestPrices"
+import ShopResults, { hasPrice, resultsAreAccurate } from "./ShopResults"
 
 const REFRESH_DELAY = 1000 * 60 * 10
+
+const CONDITIONS = [['all', 'All'], ['new', 'New'], ['used', 'Used']] as const
+
+const countShops = (count: number) => `${count} shop${count === 1 ? '' : 's'}`
 
 export default function Listings ({ figure }: { figure: Figure }) {
   const data = useQuery(api.listings.forFigure, { figureId: figure._id })
@@ -25,27 +31,45 @@ export default function Listings ({ figure }: { figure: Figure }) {
   const { convert } = useCurrency()
   const { enabledShops } = useShops()
   const { updateToast } = useToast()
-  const [conditions, setConditions] = useState(['new', 'used'])
+  const [condition, setCondition] = useState<typeof CONDITIONS[number][0]>('all')
   const [showShopsModal, setShowShopsModal] = useState(false)
 
-  const results = useMemo(() => {
-    // In JPY, so that shops can be compared. Listings without a usable price go last.
-    const value = (listing?: Listing) => !listing || listing.priceIsTBD ? Infinity : convert(listing.price, listing.currency, 'JPY') ?? Infinity
+  const hasJan = figure.releases.some(release => !!release.jan)
 
-    return enabledShops.flatMap(shop => {
+  const { results, best } = useMemo(() => {
+    // In JPY, so that shops can be compared. Listings without a usable price go last.
+    const value = (listing?: Listing) => !listing || !hasPrice(listing) ? Infinity : convert(listing.price, listing.currency, 'JPY') ?? Infinity
+    const byPrice = (a?: Listing, b?: Listing) => value(a) === value(b) ? 0 : value(a) - value(b)
+
+    const results = enabledShops.flatMap(shop => {
       const job = data?.shops.find(job => job.shop === shop)
 
       if (!job) return []
 
-      const listings = data!.listings
-        .filter(listing => listing.shop === shop && conditions.includes(listing.condition))
-        .sort((a, b) => value(a) - value(b))
+      const all = data!.listings.filter(listing => listing.shop === shop)
 
-      return [{ ...job, listings, isSearching: job.status === 'queued' || job.status === 'running' }]
-    }).sort((a, b) => (value(a.listings[0]) - value(b.listings[0])) || shops[a.shop].name.localeCompare(shops[b.shop].name))
-  }, [data, conditions, enabledShops, convert])
+      return [{
+        ...job,
+        total: all.length,
+        listings: all.filter(listing => condition === 'all' || listing.condition === condition).sort(byPrice),
+        isAccurate: resultsAreAccurate(all, hasJan, shops[shop]),
+        isSearching: job.status === 'queued' || job.status === 'running'
+      }]
+    }).sort((a, b) => byPrice(a.listings[0], b.listings[0]) || shops[a.shop].name.localeCompare(shops[b.shop].name))
 
-  if (!data) return <div className="flex justify-center p-4"><LoadingSpinner /></div>
+    const best = (['new', 'used'] as const).flatMap(wanted => {
+      const [cheapest] = results
+        .flatMap(({ listings, isAccurate }) => listings.map(listing => ({ listing, isAccurate })))
+        .filter(({ listing }) => listing.condition === wanted && value(listing) < Infinity)
+        .sort((a, b) => byPrice(a.listing, b.listing))
+
+      return cheapest ? [cheapest] : []
+    })
+
+    return { results, best }
+  }, [data, condition, enabledShops, convert, hasJan])
+
+  if (!data) return <div className="flex flex-col gap-4"><div className="skeleton h-24" /><div className="skeleton h-12" /><div className="skeleton h-20" /><div className="skeleton h-20" /></div>
 
   const canRefresh = ({ status, lastSuccess }: { status: string, lastSuccess?: number }) => {
     return status === 'failed' || (status === 'done' && (lastSuccess || 0) + REFRESH_DELAY <= Date.now())
@@ -53,40 +77,60 @@ export default function Listings ({ figure }: { figure: Figure }) {
   const newShops = enabledShops.filter(shop => !results.some(result => result.shop === shop))
   const searching = results.filter(result => result.isSearching)
   const refreshable = results.filter(canRefresh).map(result => result.shop)
-
-  function toggleCondition (condition: string) {
-    setConditions(prev => prev.includes(condition) ? prev.filter(other => other !== condition) : [...prev, condition])
-  }
+  const found = results.filter(result => result.listings.length)
+  const filteredOut = results.filter(result => result.total && !result.listings.length)
+  const failed = results.filter(result => !result.total && result.status === 'failed')
+  const empty = results.filter(result => !result.total && result.status === 'done')
 
   function search (shops: string[]) {
     requestSearch({ figureId: figure._id, shops }).catch(() => updateToast('Couldn\'t start the search.', 'error'))
   }
 
   function hide (listing: Listing) {
-    markWrong({ listingId: listing._id }).catch(() => updateToast('Couldn\'t hide that result.', 'error'))
+    const onError = () => updateToast('Couldn\'t change that result.', 'error')
+
+    markWrong({ listingId: listing._id })
+      .then(() => updateToast('Hidden, also in later searches.', 'info', {
+        label: 'Undo',
+        run: () => markWrong({ listingId: listing._id, isWrong: false }).catch(onError)
+      }))
+      .catch(onError)
   }
 
   return (
-    <>
-      <div className="relative flex flex-wrap items-center h-min mb-4 rounded-md shadow-md bg-zinc-50 dark:bg-zinc-700">
-        {
-          ['new', 'used'].map(condition => (
-            <label key={condition} className="flex px-4 py-2 cursor-pointer capitalize">
-              <input type="checkbox" checked={conditions.includes(condition)} onChange={() => toggleCondition(condition)} />
-              <span className="ml-2">{condition}</span>
-            </label>
-          ))
-        }
-        <div className="grow" />
-        <button className="px-4 py-2" onClick={() => setShowShopsModal(true)}>
+    <div className="flex flex-col gap-4">
+      {best.length > 0 && <BestPrices best={best} />}
+
+      <div className="card flex flex-wrap items-center gap-x-2 gap-y-1 p-1.5">
+        <fieldset className="flex rounded-md bg-zinc-100 p-0.5 dark:bg-zinc-900">
+          <legend className="sr-only">Condition</legend>
+          {
+            CONDITIONS.map(([value, label]) => (
+              <label key={value} className="cursor-pointer">
+                <input type="radio" name="condition" className="peer sr-only" checked={condition === value} onChange={() => setCondition(value)} />
+                <span className="block rounded px-3 py-1.5 transition-colors peer-checked:bg-white peer-checked:font-bold peer-checked:shadow peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 dark:peer-checked:bg-zinc-700">{label}</span>
+              </label>
+            ))
+          }
+        </fieldset>
+        <button className="pressable h-10 rounded-md px-3" onClick={() => setShowShopsModal(true)}>
           <FontAwesomeIcon icon={faShop} />
           <span className="ml-2">Shops ({enabledShops.length})</span>
         </button>
-        <div className="flex items-center pl-4 pr-2">
+        <label className="flex h-10 items-center pl-3" title="Currency">
           <FontAwesomeIcon icon={faCoins} />
           <CurrencySelect />
-        </div>
+        </label>
+        {
+          refreshable.length > 0 && (
+            <button className="pressable ml-auto h-10 rounded-md px-3 font-bold text-sky-700 dark:text-sky-400" onClick={() => search(refreshable)}>
+              <FontAwesomeIcon icon={faRefresh} />
+              <span className="ml-2">Refresh {countShops(refreshable.length)}</span>
+            </button>
+          )
+        }
       </div>
+
       {
         showShopsModal && (
           <Modal title="Searched shops" onClose={() => setShowShopsModal(false)}>
@@ -94,48 +138,102 @@ export default function Listings ({ figure }: { figure: Figure }) {
           </Modal>
         )
       }
+
       {
         newShops.length > 0 && (
-          <div className="flex justify-center my-4">
-            <Button icon={faMagnifyingGlass} action={() => search(newShops)}>
-              Search {newShops.length} shop{newShops.length > 1 ? 's' : ''}
-            </Button>
-          </div>
+          results.length ? (
+            <Button icon={faMagnifyingGlass} action={() => search(newShops)}>Search {countShops(newShops.length)} more</Button>
+          ) : (
+            <div className="card flex flex-col items-center gap-4 px-4 py-12 text-center">
+              <p className="max-w-md text-lg">No prices yet. A search looks this figure up in every shop you have selected.</p>
+              <Button icon={faMagnifyingGlass} action={() => search(newShops)}>Search {countShops(newShops.length)}</Button>
+            </div>
+          )
         )
       }
+      {!enabledShops.length && <p className="card p-4 text-center">No shops are selected. Open Shops above and choose at least one.</p>}
+
+      <div role="status" className="empty:hidden">
+        {
+          searching.length > 0 && (
+            <div className="card overflow-hidden">
+              <p className="flex items-center gap-3 px-4 py-3">
+                <LoadingSpinner />
+                <span><strong>{results.length - searching.length} of {countShops(results.length)} done.</strong> Searching {searching.map(result => shops[result.shop].name).join(', ')}</span>
+              </p>
+              <div className="h-1 bg-zinc-200 dark:bg-zinc-700">
+                <div className="h-full origin-left bg-sky-600 transition-transform duration-500" style={{ transform: `scaleX(${1 - searching.length / results.length})` }} />
+              </div>
+            </div>
+          )
+        }
+      </div>
+
       {
-        searching.length > 0 && (
-          <p className="flex justify-center items-center px-3 py-2 my-2 gap-4 rounded-lg shadow-sm bg-zinc-50 dark:bg-zinc-800">
-            <LoadingSpinner />
-            <span>Searching {searching.map(result => shops[result.shop].name).join(', ')}</span>
-          </p>
-        )
-      }
-      {
-        refreshable.length > 0 && (
-          <div className="flex justify-start mb-2">
-            <Button icon={faRefresh} action={() => search(refreshable)}>
-              Refresh {refreshable.length} shop{refreshable.length > 1 ? 's' : ''}
-            </Button>
-          </div>
-        )
-      }
-      {
-        results.map(result => (
-          <ShopListing
+        found.map(result => (
+          <ShopResults
             key={result.shop}
-            listings={result.listings.length ? result.listings : null}
-            figure={figure}
             shop={result.shop}
-            lastSearch={result.lastSuccess}
+            listings={result.listings}
+            lowest={best.map(({ listing }) => listing._id)}
+            isAccurate={result.isAccurate}
+            isNsfw={figure.name.includes('NSFW')}
+            lastSuccess={result.lastSuccess}
             error={result.status === 'failed' ? result.error : undefined}
-            isLoading={result.isSearching}
+            isSearching={result.isSearching}
             canRefresh={canRefresh(result)}
             refresh={() => search([result.shop])}
             hide={hide}
           />
         ))
       }
-    </>
+
+      {
+        filteredOut.length > 0 && (
+          <p className="muted text-sm">
+            {filteredOut.map(result => shops[result.shop].name).join(', ')} only {filteredOut.length === 1 ? 'has' : 'have'} {condition === 'new' ? 'used' : 'new'} ones.{' '}
+            <button className="font-bold text-sky-700 underline underline-offset-4 dark:text-sky-400" onClick={() => setCondition('all')}>Show all</button>
+          </p>
+        )
+      }
+
+      {
+        failed.length > 0 && (
+          <section>
+            <h2 className="mb-2 mt-2 font-bold">Couldn&apos;t be checked</h2>
+            <ul className="divide-y divide-zinc-300 rounded-lg bg-zinc-200 dark:divide-zinc-700 dark:bg-zinc-800">
+              {
+                failed.map(({ shop, error }) => (
+                  <li key={shop} className="flex flex-wrap items-center gap-x-3 px-4 py-2">
+                    <ShopFlag shop={shop} />
+                    <span>{shops[shop].name}</span>
+                    <span className="min-w-0 flex-1 basis-40 break-words text-sm text-red-800 dark:text-red-300">{error}</span>
+                    <a className="text-sm" href={shops[shop].url} target="_blank" rel="noreferrer">Visit shop</a>
+                  </li>
+                ))
+              }
+            </ul>
+          </section>
+        )
+      }
+
+      {
+        empty.length > 0 && (
+          <section>
+            <h2 className="mb-2 mt-2 font-bold">No match found</h2>
+            <ul className="flex flex-wrap gap-2">
+              {
+                empty.map(({ shop }) => (
+                  <li key={shop} className="flex items-center gap-2 rounded-lg bg-zinc-200 px-3 py-1.5 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    <ShopFlag shop={shop} />
+                    {shops[shop].name}
+                  </li>
+                ))
+              }
+            </ul>
+          </section>
+        )
+      }
+    </div>
   )
 }

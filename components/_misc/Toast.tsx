@@ -1,26 +1,27 @@
 import { useToast } from "../../store/ToastContext"
 
+const COLORS: { [type: string]: string } = {
+  info: 'bg-sky-700',
+  success: 'bg-green-700',
+  error: 'bg-red-700'
+}
+
 export default function Toast () {
-  const { text, type, hidden } = useToast()
-  let classNames = ''
-
-  switch (type) {
-    case 'info':
-      classNames = 'bg-sky-500 text-white'
-      break
-
-    case 'success':
-      classNames = 'bg-green-600 text-white'
-      break
-
-    case 'error':
-      classNames = 'bg-red-600 text-white'
-      break
-  }
+  const { text, type, action, hidden, hideToast } = useToast()
 
   return (
-    <div className={`fixed top-16 left-2/4 -translate-x-2/4 w-96 p-4 rounded-xl ${classNames} text-center drop-shadow-xl toast ${hidden && 'toast-hidden'} z-20`}>
-      {text}
+    <div
+      role="status"
+      className={`toast fixed top-16 left-1/2 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-xl px-4 py-3 text-white shadow-xl sm:max-w-md ${COLORS[type] || COLORS.info} ${hidden ? 'toast-hidden' : ''} z-30`}
+    >
+      <span>{text}</span>
+      {
+        !!action && (
+          <button className="shrink-0 font-bold underline underline-offset-4" onClick={() => { action.run(); hideToast() }}>
+            {action.label}
+          </button>
+        )
+      }
     </div>
   )
 }

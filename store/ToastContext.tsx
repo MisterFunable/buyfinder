@@ -1,28 +1,42 @@
-import { useState, createContext, useContext } from "react"
+import { useState, useRef, useCallback, createContext, useContext } from "react"
+
+export interface ToastAction {
+  label: string
+  run: () => void
+}
 
 const useToastController = () => {
   const [text, setText] = useState('')
   const [type, setType] = useState('info')
+  const [action, setAction] = useState<ToastAction | null>(null)
   const [hidden, setHidden] = useState(true)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
 
-  const updateToast = (newText: string, newType: string) => {
+  const hideToast = useCallback(() => {
+    clearTimeout(timer.current)
+    setHidden(true)
+  }, [])
+
+  const updateToast = useCallback((newText: string, newType: 'info' | 'success' | 'error', newAction?: ToastAction) => {
+    clearTimeout(timer.current)
     setText(newText)
     setType(newType)
+    setAction(newAction || null)
     setHidden(false)
 
-    setTimeout(() => {
-      setHidden(true)
-    }, 5000)
-  }
+    timer.current = setTimeout(() => setHidden(true), newAction ? 8000 : 5000)
+  }, [])
 
-  return { text, type, hidden, updateToast }
+  return { text, type, action, hidden, updateToast, hideToast }
 }
 
 const ToastContext = createContext<ReturnType<typeof useToastController>>({
   text: '',
   type: '',
+  action: null,
   hidden: true,
-  updateToast: () => {}
+  updateToast: () => {},
+  hideToast: () => {}
 })
 
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => (
