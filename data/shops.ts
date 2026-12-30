@@ -2182,6 +2182,7 @@ export const shops: Shops = {
     currency: "USD",
     country: "JP",
     noHitShop: true,
+    urlRemoveParams: ["_pos", "_sid", "_ss", "_fid"],
     permanentListings: true
   },
   kappahobby: {
@@ -2219,6 +2220,7 @@ export const shops: Shops = {
     currency: "USD",
     country: "US",
     noHitShop: true,
+    urlRemoveParams: ["_pos", "_sid", "_ss", "_fid"],
     permanentListings: true
   }
 }

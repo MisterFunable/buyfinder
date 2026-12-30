@@ -220,7 +220,7 @@ describe('searchShop', () => {
       }
 
       res.end(`<main class="main-content"><div class="search-page"><div class="products-grid">${
-        card('Nendoroid Hatsune Miku 3.0', '/products/miku', '$49.99') + card('Nendoroid Hatsune Miku', '/products/old', '$10.00', true)
+        card('Nendoroid Hatsune Miku 3.0', '/products/miku?_pos=2&_sid=a1&_ss=r', '$49.99') + card('Nendoroid Hatsune Miku', '/products/old', '$10.00', true)
       }</div></div></main>`)
     })
 
