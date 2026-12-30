@@ -5,13 +5,14 @@ import { useEffect } from 'react'
 import { useQuery } from 'convex/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowUpRightFromSquare, faPen } from '@fortawesome/free-solid-svg-icons'
-import { api } from '../../convex/_generated/api'
-import Listings from '../../components/Figure/Listings'
-import PriceHistory from '../../components/Figure/PriceHistory'
-import FigureImage from '../../components/_utils/FigureImage'
-import Notice from '../../components/_utils/Notice'
-import PriceDisplay from '../../components/_utils/Price'
-import NotFound from '../404'
+import { api } from '../convex/_generated/api'
+import Listings from '../components/Figure/Listings'
+import PriceHistory from '../components/Figure/PriceHistory'
+import FigureImage from '../components/_utils/FigureImage'
+import Notice from '../components/_utils/Notice'
+import PriceDisplay from '../components/_utils/Price'
+import { useAuth } from '../store/AuthContext'
+import NotFound from './404'
 
 function Row ({ label, children }: { label: string, children: React.ReactNode }) {
   return (
@@ -38,8 +39,10 @@ function Skeleton () {
 
 export default function FigurePage () {
   const router = useRouter()
-  const id = router.query._id as string | undefined
+  const id = typeof router.query.id === 'string' ? router.query.id : undefined
+  const { session } = useAuth()
   const figure = useQuery(api.figures.get, id ? { id } : 'skip')
+  const mayEdit = useQuery(api.figures.mayEdit, id ? { id, session } : 'skip')
 
   useEffect(() => {
     if (!figure) return
@@ -49,8 +52,8 @@ export default function FigurePage () {
     localStorage.setItem('searchHistory', JSON.stringify([figure._id, ...history.filter(other => other !== figure._id)].slice(0, 5)))
   }, [figure?._id])
 
+  if (figure === null || (router.isReady && !id)) return <NotFound />
   if (figure === undefined) return <Skeleton />
-  if (figure === null) return <NotFound />
 
   const release = figure.releases.findLast(release => !!release.date)
   const listPrice = figure.releases.findLast(release => !!release.price)
@@ -71,10 +74,14 @@ export default function FigurePage () {
             <h1 className="break-words text-2xl font-bold leading-tight md:text-3xl">{figure.name}</h1>
             {!!summary && <p className="muted mt-1">{summary}</p>}
           </div>
-          <Link href={`/edit?id=${figure._id}`} title="Edit this figure" className="card pressable flex h-10 shrink-0 items-center self-start px-3 text-black dark:text-white">
-            <FontAwesomeIcon icon={faPen} className="text-sm" />
-            <span className="ml-2 hidden sm:inline">Edit</span>
-          </Link>
+          {
+            mayEdit && (
+              <Link href={`/edit?id=${figure._id}`} title="Edit this figure" className="card pressable flex h-10 shrink-0 items-center self-start px-3 text-black dark:text-white">
+                <FontAwesomeIcon icon={faPen} className="text-sm" />
+                <span className="ml-2 hidden sm:inline">Edit</span>
+              </Link>
+            )
+          }
         </header>
 
         <div className="flex min-w-0 flex-col gap-4 md:col-start-2">
@@ -85,7 +92,7 @@ export default function FigurePage () {
               </Notice>
             )
           }
-          <Listings key={figure._id} figure={figure} />
+          <Listings key={figure._id} figure={figure} mayHide={!!mayEdit} />
         </div>
 
         <aside className="flex min-w-0 flex-col gap-4 md:col-start-1 md:row-span-2 md:row-start-1">

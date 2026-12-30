@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import NavbarDropdown from './NavbarDropdown'
 import Search from './Search'
 import { useClick } from '../../store/ClickContext'
+import { useAuth } from '../../store/AuthContext'
 
 const ITEM = 'flex items-center justify-center h-full px-3 text-black dark:text-white transition-colors hover:no-underline hover:bg-slate-200 hover:dark:bg-gray-600'
 const OPEN = 'shadow-inner bg-zinc-50 dark:bg-zinc-800'
@@ -13,6 +14,7 @@ const OPEN = 'shadow-inner bg-zinc-50 dark:bg-zinc-800'
 export default function Navbar () {
   const { clickTarget } = useClick()
   const router = useRouter()
+  const { user, checkSignedIn } = useAuth()
   const [currDropdown, setCurrDropdown] = useState<null | 'options' | 'search'>(null)
 
   const isHomePage = router.pathname === '/'
@@ -55,6 +57,7 @@ export default function Navbar () {
           <FontAwesomeIcon icon={faPlus} />
           <span className="ml-2 hidden sm:inline">Add</span>
         </Link>
+        {user === null && <button className={`${ITEM} whitespace-nowrap`} onClick={checkSignedIn}>Sign in</button>}
         <button
           title="Settings"
           aria-expanded={currDropdown === 'options'}

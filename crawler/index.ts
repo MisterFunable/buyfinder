@@ -1,8 +1,8 @@
-import axios from 'axios'
 import { ConvexClient } from 'convex/browser'
 import { api } from '../convex/_generated/api'
 import { shops } from '../data/shops'
 import { importFigure } from './mfc'
+import { fetchRates } from './rates'
 import { searchShop } from './shopSearch'
 
 const ONE_DAY = 1000 * 60 * 60 * 24
@@ -23,11 +23,7 @@ let running = 0
 
 async function updateRates () {
   try {
-    const { data } = await axios.get(process.env.RATES_URL || 'https://open.er-api.com/v6/latest/JPY', { timeout: 10_000 })
-
-    if (!data.rates?.JPY) throw new Error('unexpected answer')
-
-    await convex.mutation(api.crawler.setRates, { secret, perJpy: data.rates })
+    await convex.mutation(api.crawler.setRates, { secret, perJpy: await fetchRates() })
     console.log('Exchange rates updated')
   } catch (error) {
     console.warn(`Couldn't update the exchange rates: ${(error as Error).message}`)

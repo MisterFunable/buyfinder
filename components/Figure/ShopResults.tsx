@@ -25,9 +25,9 @@ export function resultsAreAccurate (listings: Listing[], hasJan: boolean, shop: 
 
 export const listingUrl = (listing: Listing) => listing.url + (shops[listing.shop].affiliateUrlAppend || '')
 
-function Row ({ listing, isLowest, hide }: { listing: Listing, isLowest: boolean, hide: () => void }) {
+function Row ({ listing, isLowest, hide }: { listing: Listing, isLowest: boolean, hide?: () => void }) {
   return (
-    <li className="pressable relative flex items-center gap-3 py-2.5 pl-4 pr-2">
+    <li className="pressable relative flex items-center gap-3 py-2.5 pl-4 pr-3">
       <div className="min-w-0 flex-1">
         {/* The link covers the whole row, except the button to hide it */}
         <a
@@ -52,13 +52,17 @@ function Row ({ listing, isLowest, hide }: { listing: Listing, isLowest: boolean
         }
         {isLowest && <span className="text-xs font-bold text-green-700 dark:text-green-400">Lowest {listing.condition}</span>}
       </div>
-      <button
-        title="Hide this wrong result"
-        className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white hover:text-red-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-red-400"
-        onClick={hide}
-      >
-        <FontAwesomeIcon icon={faEyeSlash} />
-      </button>
+      {
+        !!hide && (
+          <button
+            title="Hide this wrong result"
+            className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white hover:text-red-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-red-400"
+            onClick={hide}
+          >
+            <FontAwesomeIcon icon={faEyeSlash} />
+          </button>
+        )
+      }
     </li>
   )
 }
@@ -74,7 +78,7 @@ export default function ShopResults ({ shop, listings, lowest, isAccurate, isNsf
   isSearching: boolean,
   canRefresh: boolean,
   refresh: () => void,
-  hide: (listing: Listing) => void
+  hide?: (listing: Listing) => void
 }) {
   const [showAll, setShowAll] = useState(false)
   const { name } = shops[shop]
@@ -104,7 +108,7 @@ export default function ShopResults ({ shop, listings, lowest, isAccurate, isNsf
         <ul className="divide-y divide-zinc-200 dark:divide-zinc-700">
           {
             (showAll ? listings : listings.slice(0, SHOWN)).map(listing => (
-              <Row key={listing._id} listing={listing} isLowest={lowest.includes(listing._id)} hide={() => hide(listing)} />
+              <Row key={listing._id} listing={listing} isLowest={lowest.includes(listing._id)} hide={hide && (() => hide(listing))} />
             ))
           }
         </ul>

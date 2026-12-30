@@ -13,3 +13,7 @@ export const ENABLED_SHOPS = [
   'goodsmileshop',
   'goodsmileshopeu'
 ]
+
+// These block simple requests, so they always go to the owner's computer and never use up the cloud's checks.
+// Any other shop goes there too when the cloud can't read it.
+export const HARD_SHOPS = ['hobbygenki', 'figuya']

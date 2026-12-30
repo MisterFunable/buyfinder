@@ -18,6 +18,8 @@ export default function Layout ({ children }: { children: React.ReactNode }) {
         <ul className="page flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-4">
           <li><Link href="/about">About</Link></li>
           <li><a href="https://github.com/Alheak/buyfinder" target="_blank" rel="noreferrer">Based on buyfinder by Alheak</a></li>
+          <li><a href="https://github.com/MisterFunable/buyfinder" target="_blank" rel="noreferrer">Source code</a></li>
+          <li><a href="https://mechenable.com">Metal Build manuals</a></li>
           <li><a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates By Exchange Rate API</a></li>
         </ul>
       </footer>

@@ -15,7 +15,13 @@ export default function About () {
           <p>
             This is a fork of <a className="underline" href="https://github.com/Alheak/buyfinder">buyfinder by Alheak</a>. It searches {Object.keys(shops).length} figure shops at once and compares their prices.
           </p>
-          <p>Searches run only when you ask for one, on the computer where the crawler is running.</p>
+          <p>
+            Anyone can browse. Searching the shops and adding figures needs a Google account, with a daily limit per person and for the whole site, so that the shops aren&apos;t flooded.
+          </p>
+          <p>Most shops are checked right away. Some block that, so they wait for a slower crawler and can take hours.</p>
+          <p>
+            When you sign in, we keep your first name and your Google account&apos;s id number, not your email address. To stop abuse, we also count requests by a scrambled form of your internet address, and delete those counts after about a day.
+          </p>
           <p>
             Prices come straight from the shops. They may leave out shipping, fees and taxes, and a result can be the wrong item. Check the shop&apos;s page before you buy.
           </p>

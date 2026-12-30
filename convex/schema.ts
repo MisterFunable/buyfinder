@@ -54,6 +54,8 @@ export default defineSchema({
   figures: defineTable({
     ...figureInfos,
     mfcId: v.optional(v.string()),
+    // Who added it. They can edit it. Never sent to the site.
+    addedBy: v.optional(v.id('users')),
     // Everything the search box matches against, in one field
     searchText: v.string(),
     // In JPY, from the listings that are currently available
@@ -105,11 +107,30 @@ export default defineSchema({
     input: v.optional(v.string()),
     error: v.optional(v.string()),
     requestedAt: v.number(),
+    // Set while the cloud takes care of it. Otherwise it's for the crawler on the owner's computer.
+    inCloud: v.optional(v.boolean()),
     lastSuccess: v.optional(v.number())
   })
-    .index('by_status', ['status', 'requestedAt'])
+    .index('by_status', ['inCloud', 'status', 'requestedAt'])
     .index('by_figure_and_shop', ['figureId', 'shop'])
     .index('by_input', ['input']),
+
+  users: defineTable({
+    googleId: v.string(),
+    name: v.string(),
+    isAdmin: v.boolean(),
+    isBlocked: v.optional(v.boolean())
+  }).index('by_googleId', ['googleId']),
+
+  sessions: defineTable({ userId: v.id('users'), tokenHash: v.string(), expiresAt: v.number() })
+    .index('by_token', ['tokenHash'])
+    .index('by_user', ['userId'])
+    .index('by_expiry', ['expiresAt']),
+
+  // How much of each limit is used. See data/limits.ts.
+  counters: defineTable({ key: v.string(), count: v.number(), endsAt: v.number() })
+    .index('by_key', ['key'])
+    .index('by_end', ['endsAt']),
 
   // One row each
   crawler: defineTable({ lastSeen: v.number() }),

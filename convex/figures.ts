@@ -1,10 +1,13 @@
 import { ConvexError, ObjectType, v } from 'convex/values'
 import { paginationOptsValidator } from 'convex/server'
 import { mutation, query, MutationCtx } from './_generated/server'
-import type { Id } from './_generated/dataModel'
+import type { Doc, Id } from './_generated/dataModel'
 import { barcodeRegex } from '../mixins/barcodeRegex'
 import { mfcLinkRegex } from '../mixins/mfcLinkRegex'
 import type { FigureInfos, Release } from '../crawler/types'
+import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, MAX_QUEUE } from '../data/limits'
+import { isKnownImageHost } from '../data/imageHosts'
+import { Actor, addressKey, canEdit, getActor, personKey, requireActor, session, spend } from './lib/access'
 
 export function mfcIdFromLink (link?: string) {
   return (mfcLinkRegex.exec(link || '') || [])[1] as string | undefined
@@ -33,7 +36,7 @@ async function saveJans (ctx: MutationCtx, figureId: Id<'figures'>, releases: Re
 }
 
 // Creates the figure, or refreshes the one that has the same MFC page or barcode.
-export async function saveFigure (ctx: MutationCtx, infos: FigureInfos): Promise<Id<'figures'>> {
+export async function saveFigure (ctx: MutationCtx, infos: FigureInfos, addedBy?: Id<'users'>): Promise<Id<'figures'>> {
   const mfcId = mfcIdFromLink(infos.mfcLink)
   const newJans = [...new Set(infos.releases.flatMap(release => release.jan ? [release.jan] : []))]
   const data = { ...infos, mfcId, searchText: searchTextFor(infos) }
@@ -57,7 +60,7 @@ export async function saveFigure (ctx: MutationCtx, infos: FigureInfos): Promise
   if (figureId) {
     await ctx.db.patch(figureId, data)
   } else {
-    figureId = await ctx.db.insert('figures', data)
+    figureId = await ctx.db.insert('figures', { ...data, addedBy })
   }
 
   await saveJans(ctx, figureId, infos.releases)
@@ -65,12 +68,18 @@ export async function saveFigure (ctx: MutationCtx, infos: FigureInfos): Promise
   return figureId
 }
 
+function publicFigure ({ addedBy, ...figure }: Doc<'figures'>) {
+  return figure
+}
+
 export const get = query({
   args: { id: v.string() },
   handler: async (ctx, { id }) => {
     const figureId = ctx.db.normalizeId('figures', id)
 
-    return figureId ? await ctx.db.get(figureId) : null
+    const figure = figureId && await ctx.db.get(figureId)
+
+    return figure ? publicFigure(figure) : null
   }
 })
 
@@ -79,18 +88,35 @@ export const search = query({
   handler: async (ctx, { text }) => {
     if (!text.trim()) return []
 
-    return await ctx.db.query('figures').withSearchIndex('search_text', q => q.search('searchText', text)).take(8)
+    const figures = await ctx.db.query('figures').withSearchIndex('search_text', q => q.search('searchText', text.slice(0, 200))).take(8)
+
+    return figures.map(publicFigure)
   }
 })
 
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => await ctx.db.query('figures').order('desc').paginate(paginationOpts)
+  handler: async (ctx, { paginationOpts }) => {
+    // The caller chooses the page size, so it needs a ceiling
+    const result = await ctx.db.query('figures').order('desc').paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, MAX_PAGE) })
+
+    return { ...result, page: result.page.map(publicFigure) }
+  }
+})
+
+export const mayEdit = query({
+  args: { session, id: v.string() },
+  handler: async (ctx, { session, id }) => {
+    const figureId = ctx.db.normalizeId('figures', id)
+    const figure = figureId && await ctx.db.get(figureId)
+
+    return !!figure && canEdit(await getActor(ctx, session), figure)
+  }
 })
 
 // Finds a figure by barcode or MFC item number. If it is unknown, asks the crawler to import it.
 export const find = mutation({
-  args: { input: v.string() },
+  args: { session, input: v.string() },
   handler: async (ctx, args) => {
     const jan = (barcodeRegex.exec(args.input) || [])[0]
     const input = jan || mfcIdFromLink(args.input)
@@ -101,21 +127,36 @@ export const find = mutation({
       (await ctx.db.query('jans').withIndex('by_jan', q => q.eq('jan', jan)).first())?.figureId :
       (await ctx.db.query('figures').withIndex('by_mfcId', q => q.eq('mfcId', input)).first())?._id
 
-    if (known) return { figureId: known, jobId: null }
+    if (known) return { figureId: known, jobId: null, needsSignIn: false }
+
+    const actor = await getActor(ctx, args.session)
+
+    if (!actor) return { figureId: null, jobId: null, needsSignIn: true }
 
     const previous = await ctx.db.query('jobs').withIndex('by_input', q => q.eq('input', input)).first()
+
+    if (previous?.status === 'queued' || previous?.status === 'running') return { figureId: null, jobId: previous._id, needsSignIn: false }
+
+    if (actor.user && !actor.isAdmin) {
+      await spend(ctx, personKey(actor.user, 'imports'), 1, DAILY.imports, 'You\'ve looked up as many new figures as you can today. Come back tomorrow.')
+      await spend(ctx, 'imports:site', 1, DAILY_PER_SITE.imports, 'The site can\'t look up more new figures today. Come back tomorrow.')
+
+      const waiting = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', undefined).eq('status', 'queued')).take(MAX_QUEUE)
+
+      if (waiting.length === MAX_QUEUE) throw new ConvexError('Too many searches are waiting. Try again later.')
+    }
 
     if (previous) {
       if (previous.status === 'done' || previous.status === 'failed') {
         await ctx.db.patch(previous._id, { status: 'queued', error: undefined, requestedAt: Date.now() })
       }
 
-      return { figureId: null, jobId: previous._id }
+      return { figureId: null, jobId: previous._id, needsSignIn: false }
     }
 
     const jobId = await ctx.db.insert('jobs', { type: 'figure', status: 'queued', input, requestedAt: Date.now() })
 
-    return { figureId: null, jobId }
+    return { figureId: null, jobId, needsSignIn: false }
   }
 })
 
@@ -147,20 +188,27 @@ const formArgs = {
   }))
 }
 
-function checkForm ({ name, jan, char, origin, image, jp }: ObjectType<typeof formArgs>) {
+function checkForm (args: ObjectType<typeof formArgs>, actor: Actor, currentImage?: string) {
+  const { name, jan, char, origin, image, jp } = args
+  const { image: link = '', jp: names = {}, ...texts } = args
+
+  if (link.length > 500 || Object.values({ ...texts, ...Object.fromEntries(Object.entries(names).map(([key, value]) => [`jp.${key}`, value])) }).some(text => (text || '').length > 200)) throw new ConvexError('One of the fields is too long.')
   if (!name.trim()) throw new ConvexError('Enter a name.')
   // The crawler only looks at the Japanese name of something that has an English one
   if (jp?.char && !char) throw new ConvexError('Enter the character in English too.')
   if (jp?.origin && !origin) throw new ConvexError('Enter the series in English too.')
   if (jan && !new RegExp(`^${barcodeRegex.source}$`).test(jan)) throw new ConvexError('That barcode doesn\'t look like a JAN.')
   if (image && !/^https:\/\//.test(image)) throw new ConvexError('The picture must be an https link.')
+  if (image && image !== currentImage && !actor.isAdmin && !isKnownImageHost(image)) throw new ConvexError('Use a picture from MyFigureCollection or from one of the shops.')
 }
 
 // Adds a figure by hand, for when MyFigureCollection can't be read.
 export const add = mutation({
-  args: formArgs,
-  handler: async (ctx, args) => {
-    checkForm(args)
+  args: { session, ...formArgs },
+  handler: async (ctx, { session, ...args }) => {
+    const actor = await requireActor(ctx, session)
+
+    checkForm(args, actor)
 
     const { jan, jp = {}, ...infos } = args
 
@@ -170,19 +218,29 @@ export const add = mutation({
       if (known) return known.figureId
     }
 
-    return await saveFigure(ctx, { ...infos, releases: jan ? [{ jan }] : [], jp })
+    if (actor.user && !actor.isAdmin) {
+      await spend(ctx, personKey(actor.user, 'figures'), 1, DAILY.figures, 'You\'ve added as many figures as you can today. Come back tomorrow.')
+      await spend(ctx, await addressKey(ctx, 'figures'), 1, DAILY_PER_ADDRESS.figures, 'Your network has added as many figures as it can today.')
+      await spend(ctx, 'figures:site', 1, DAILY_PER_SITE.figures, 'The site can\'t take more new figures today. Come back tomorrow.')
+    }
+
+    return await saveFigure(ctx, { ...infos, releases: jan ? [{ jan }] : [], jp }, actor.user?._id)
   }
 })
 
 // Changes what the form shows and keeps the rest. A field that is left out is cleared.
 export const update = mutation({
-  args: { figureId: v.id('figures'), ...formArgs },
-  handler: async (ctx, { figureId, ...args }) => {
-    checkForm(args)
-
+  args: { session, figureId: v.id('figures'), ...formArgs },
+  handler: async (ctx, { session, figureId, ...args }) => {
+    const actor = await requireActor(ctx, session)
     const figure = await ctx.db.get(figureId)
 
     if (!figure) throw new ConvexError('That figure doesn\'t exist anymore.')
+    if (!canEdit(actor, figure)) throw new ConvexError('Only the person who added this figure can edit it.')
+
+    checkForm(args, actor, figure.image)
+
+    if (actor.user && !actor.isAdmin) await spend(ctx, personKey(actor.user, 'edits'), 1, DAILY.edits, 'You\'ve made as many edits as you can today. Come back tomorrow.')
 
     const { name, jan, char, origin, version, manufacturer, classification, image, jp = {} } = args
     const oldJan = figure.releases.find(release => release.jan)?.jan
@@ -213,5 +271,26 @@ export const update = mutation({
     for (const job of jobs) {
       if (job.status === 'done') await ctx.db.patch(job._id, { lastSuccess: undefined })
     }
+  }
+})
+
+// Removes a figure and everything found for it
+export const remove = mutation({
+  args: { session, figureId: v.id('figures') },
+  handler: async (ctx, { session, figureId }) => {
+    const { isAdmin } = await requireActor(ctx, session)
+
+    if (!isAdmin) throw new ConvexError('Only an admin can delete a figure.')
+
+    const rows = [
+      ...await ctx.db.query('jans').withIndex('by_figure', q => q.eq('figureId', figureId)).collect(),
+      ...await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId)).collect(),
+      ...await ctx.db.query('jobs').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId)).collect(),
+      ...await ctx.db.query('prices').withIndex('by_figure', q => q.eq('figureId', figureId)).collect()
+    ]
+
+    for (const row of rows) await ctx.db.delete(row._id)
+
+    await ctx.db.delete(figureId)
   }
 })

@@ -1,12 +1,12 @@
-# buyfinder on Convex
+# buyfinder
 
-Compares prices of anime figures across shops. This is a rework of [Alheak/buyfinder](https://github.com/Alheak/buyfinder) that runs on [Convex](https://convex.dev) instead of MongoDB, Redis and ElasticSearch, with a crawler that runs on your own computer.
+Compares prices of anime figures across shops. This is a rework of [Alheak/buyfinder](https://github.com/Alheak/buyfinder). It runs on [Convex](https://convex.dev) instead of MongoDB, Redis and ElasticSearch, and the site itself is plain files that any static host can serve.
 
-Nothing is crawled on a schedule. A shop is only visited when someone presses Search or Refresh on a figure, and only while the crawler is running.
+Nothing is crawled on a schedule. A shop is only visited when someone who signed in presses Search or Refresh on a figure. The first checks of the day run in the cloud. When the daily cap is used up, and for shops that often block the cloud, the check waits for the crawler on the owner's computer.
 
 ## Set it up
 
-You need Node.js 20.6 or later. Importing from MyFigureCollection also needs Google Chrome.
+You need Node.js 22.12 or later. Importing from MyFigureCollection also needs Google Chrome.
 
 1. Install and create a Convex database on your computer. It needs no Convex account and uses no quota:
 
@@ -33,8 +33,12 @@ You need Node.js 20.6 or later. Importing from MyFigureCollection also needs Goo
 
    ```sh
    CONVEX_AGENT_MODE=anonymous npx convex env set CRAWLER_SECRET your-random-text
+   CONVEX_AGENT_MODE=anonymous npx convex env set LOCAL_OPEN_ACCESS true
+   CONVEX_AGENT_MODE=anonymous npx convex env set CLOUD_CHECKS_PER_DAY 0
    npm run crawler
    ```
+
+   `LOCAL_OPEN_ACCESS` lets you use your own copy without signing in. It does nothing on Convex's cloud. With `CLOUD_CHECKS_PER_DAY` at 0, every search goes to the crawler.
 
 Paste a barcode (JAN) or a MyFigureCollection link in the search bar, or add a figure by hand, then press Search on its page. Without the crawler, searches wait in the queue until you start it. Run one crawler at a time.
 
@@ -50,11 +54,47 @@ On the same date Hobby Genki and Figuya blocked the crawler, and Kappa Hobby, Ak
 
 When a shop changes its pages, its search fails or finds nothing. Update its selectors in `data/shops.ts`.
 
+## Put it online
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create an OAuth client of the type "Web application". Add the site's address and `http://localhost:3000` as authorized JavaScript origins. It needs no redirect address, and the client secret isn't used.
+
+2. Create the production database and its settings:
+
+   ```sh
+   npx convex deploy
+   npx convex env set CRAWLER_SECRET your-random-text --prod
+   npx convex env set GOOGLE_CLIENT_ID your-client-id --prod
+   npx convex env set ADMIN_EMAILS you@example.com --prod
+   npx convex run cloud:updateRates --prod
+   ```
+
+   Admins have no personal limits, and can edit and delete every figure. Separate several addresses with commas.
+
+3. In the Convex dashboard, set usage limits on the deployment, so that it switches itself off before it costs too much.
+
+4. In the repository's settings, choose "GitHub Actions" as the source under Pages, and add the variables `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` under Secrets and variables, Actions, Variables. Neither is a secret. Every push to `master` then publishes the site. Fill in the custom domain on the same Pages screen before you create its DNS record.
+
+5. On the computer that does the remaining searches, put the production `NEXT_PUBLIC_CONVEX_URL` and `CRAWLER_SECRET` in `.env.local` and run `npm run crawler`.
+
+Run `npx convex deploy` again whenever something in `convex`, `crawler` or `data` changes, and update the crawler's computer at the same time.
+
+## Accounts and limits
+
+Anyone can look at figures and prices. Adding, searching and editing need a Google account. The site keeps a first name and Google's id number, not the email address.
+
+`data/limits.ts` has the limits per person, per internet address and for the whole site. The cloud's daily cap can change without a release:
+
+```sh
+npx convex env set CLOUD_CHECKS_PER_DAY 100 --prod
+```
+
+People can change the figures they added. Only admins can change or delete the rest. To block someone, find their id in the `users` table and run `npx convex run users:setBlocked '{"userId": "...", "isBlocked": true}' --prod`.
+
+Google only gives sign-ins to the addresses you listed, so another website can't use this backend to search. Reading the public figures and prices isn't restricted that way, which is what the usage limits in step 3 are for.
+
 ## What was left out
 
-Accounts, watches and their emails, premium subscriptions, the admin pages, proxies and the Cloudflare browser. The `master` branch has the original code.
-
-**There is no login.** Anyone who can reach the site can add figures, start searches and hide results. Add accounts or a rate limit before making it public. Only the crawler, with its secret, can write prices.
+Watches and their emails, premium subscriptions, proxies and the Cloudflare browser. The original repository has that code.
 
 ## Checks
 

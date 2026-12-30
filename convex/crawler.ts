@@ -1,5 +1,5 @@
-import { v } from 'convex/values'
-import { mutation, query, MutationCtx } from './_generated/server'
+import { Infer, v } from 'convex/values'
+import { internalMutation, mutation, query, MutationCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { figureInfos, parsedListing } from './schema'
 import { saveFigure } from './figures'
@@ -13,6 +13,7 @@ function checkSecret (secret: string) {
 }
 
 const secret = v.string()
+const parsedListings = v.array(v.object(parsedListing))
 
 // The crawler subscribes to this and wakes up when a job arrives.
 export const nextJob = query({
@@ -20,7 +21,7 @@ export const nextJob = query({
   handler: async (ctx, args) => {
     checkSecret(args.secret)
 
-    return (await ctx.db.query('jobs').withIndex('by_status', q => q.eq('status', 'queued')).first())?._id ?? null
+    return (await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', undefined).eq('status', 'queued')).first())?._id ?? null
   }
 })
 
@@ -39,7 +40,7 @@ export const heartbeat = mutation({
 
     // Jobs that a crawler had started when it was closed. There is one crawler at a time.
     if (args.starting) {
-      const interrupted = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('status', 'running')).collect()
+      const interrupted = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', undefined).eq('status', 'running')).collect()
 
       for (const job of interrupted) await ctx.db.patch(job._id, { status: 'queued' })
     }
@@ -48,19 +49,22 @@ export const heartbeat = mutation({
   }
 })
 
+async function saveRates (ctx: MutationCtx, perJpy: Record<string, number>) {
+  const row = await ctx.db.query('rates').first()
+  const data = { perJpy, updatedAt: Date.now() }
+
+  if (row) {
+    await ctx.db.patch(row._id, data)
+  } else {
+    await ctx.db.insert('rates', data)
+  }
+}
+
 export const setRates = mutation({
   args: { secret, perJpy: v.record(v.string(), v.number()) },
   handler: async (ctx, { secret, perJpy }) => {
     checkSecret(secret)
-
-    const row = await ctx.db.query('rates').first()
-    const data = { perJpy, updatedAt: Date.now() }
-
-    if (row) {
-      await ctx.db.patch(row._id, data)
-    } else {
-      await ctx.db.insert('rates', data)
-    }
+    await saveRates(ctx, perJpy)
   }
 })
 
@@ -69,44 +73,48 @@ export const claim = mutation({
   handler: async (ctx, args) => {
     checkSecret(args.secret)
 
-    const job = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('status', 'queued')).first()
+    const job = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', undefined).eq('status', 'queued')).first()
 
     if (!job) return null
 
-    await ctx.db.patch(job._id, { status: 'running' })
-
-    if (job.type === 'figure') return { jobId: job._id, type: 'figure' as const, input: job.input! }
-
-    const figure = await ctx.db.get(job.figureId!)
-
-    if (!figure) {
-      await ctx.db.delete(job._id)
-
-      return { type: 'gone' as const }
-    }
-
-    const listings = await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figure._id).eq('shop', job.shop!)).collect()
-    const similar = figure.char ? await ctx.db.query('figures').withIndex('by_char', q => q.eq('char', figure.char)).take(30) : []
-    const rates = await ctx.db.query('rates').first()
-
-    return {
-      jobId: job._id,
-      type: 'shop' as const,
-      shop: job.shop!,
-      figure: {
-        ...infosOf(figure),
-        _id: figure._id as string,
-        averagePrice: figure.priceData?.averagePrice,
-        wrongUrls: listings.filter(listing => listing.isWrong).map(listing => listing.url),
-        similarFigures: similar.filter(other => other._id !== figure._id).map(infosOf)
-      },
-      perJpy: rates?.perJpy ?? null
-    }
+    return await startJob(ctx, job)
   }
 })
 
+async function startJob (ctx: MutationCtx, job: Doc<'jobs'>) {
+  await ctx.db.patch(job._id, { status: 'running' })
+
+  if (job.type === 'figure') return { jobId: job._id, type: 'figure' as const, input: job.input! }
+
+  const figure = await ctx.db.get(job.figureId!)
+
+  if (!figure) {
+    await ctx.db.delete(job._id)
+
+    return { type: 'gone' as const }
+  }
+
+  const listings = await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figure._id).eq('shop', job.shop!)).collect()
+  const similar = figure.char ? await ctx.db.query('figures').withIndex('by_char', q => q.eq('char', figure.char)).take(30) : []
+  const rates = await ctx.db.query('rates').first()
+
+  return {
+    jobId: job._id,
+    type: 'shop' as const,
+    shop: job.shop!,
+    figure: {
+      ...infosOf(figure),
+      _id: figure._id as string,
+      averagePrice: figure.priceData?.averagePrice,
+      wrongUrls: listings.filter(listing => listing.isWrong).map(listing => listing.url),
+      similarFigures: similar.filter(other => other._id !== figure._id).map(infosOf)
+    },
+    perJpy: rates?.perJpy ?? null
+  }
+}
+
 function infosOf (figure: Doc<'figures'>) {
-  const { _id, _creationTime, searchText, mfcId, priceData, ...infos } = figure
+  const { _id, _creationTime, searchText, mfcId, priceData, addedBy, ...infos } = figure
 
   return infos
 }
@@ -132,44 +140,48 @@ export const completeFigure = mutation({
 })
 
 export const completeShop = mutation({
-  args: { secret, jobId: v.id('jobs'), listings: v.array(v.object(parsedListing)) },
+  args: { secret, jobId: v.id('jobs'), listings: parsedListings },
   handler: async (ctx, { secret, jobId, listings }) => {
     checkSecret(secret)
 
-    const job = await ctx.db.get(jobId)
-
-    if (!job || job.status !== 'running' || !job.figureId || !job.shop) return
-
-    const { figureId, shop } = job
-    const now = Date.now()
-    const keyOf = (listing: { url: string, seller?: string, condition: string }) => `${listing.url} ${listing.seller || ''} ${listing.condition}`
-    const existing = await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId).eq('shop', shop)).collect()
-    const seen = new Set<string>()
-
-    for (const listing of listings) {
-      const key = keyOf(listing)
-
-      if (seen.has(key)) continue
-
-      seen.add(key)
-
-      const known = existing.find(other => keyOf(other) === key)
-      const data = { ...listing, figureId, shop, isActive: true, lastSeen: now }
-      const listingId = known?._id ?? await ctx.db.insert('listings', data)
-
-      if (known) await ctx.db.patch(known._id, data)
-      if (!listing.priceIsTBD) await recordPrice(ctx, { ...listing, figureId, shop, listingId, now })
-    }
-
-    // No longer for sale
-    for (const listing of existing) {
-      if (listing.isActive && !seen.has(keyOf(listing))) await ctx.db.patch(listing._id, { isActive: false })
-    }
-
-    await updatePriceData(ctx, figureId)
-    await ctx.db.patch(jobId, { status: 'done', error: undefined, lastSuccess: now })
+    await finishShop(ctx, jobId, listings)
   }
 })
+
+async function finishShop (ctx: MutationCtx, jobId: Id<'jobs'>, listings: Infer<typeof parsedListings>) {
+  const job = await ctx.db.get(jobId)
+
+  if (!job || job.status !== 'running' || !job.figureId || !job.shop) return
+
+  const { figureId, shop } = job
+  const now = Date.now()
+  const keyOf = (listing: { url: string, seller?: string, condition: string }) => `${listing.url} ${listing.seller || ''} ${listing.condition}`
+  const existing = await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId).eq('shop', shop)).collect()
+  const seen = new Set<string>()
+
+  for (const listing of listings) {
+    const key = keyOf(listing)
+
+    if (seen.has(key)) continue
+
+    seen.add(key)
+
+    const known = existing.find(other => keyOf(other) === key)
+    const data = { ...listing, figureId, shop, isActive: true, lastSeen: now }
+    const listingId = known?._id ?? await ctx.db.insert('listings', data)
+
+    if (known) await ctx.db.patch(known._id, data)
+    if (!listing.priceIsTBD) await recordPrice(ctx, { ...listing, figureId, shop, listingId, now })
+  }
+
+  // No longer for sale
+  for (const listing of existing) {
+    if (listing.isActive && !seen.has(keyOf(listing))) await ctx.db.patch(listing._id, { isActive: false })
+  }
+
+  await updatePriceData(ctx, figureId)
+  await ctx.db.patch(jobId, { status: 'done', error: undefined, lastSuccess: now })
+}
 
 async function recordPrice (ctx: MutationCtx, { figureId, listingId, shop, condition, price, currency, now }: {
   figureId: Id<'figures'>, listingId: Id<'listings'>, shop: string, condition: 'new' | 'used', price: number, currency: string, now: number
@@ -196,3 +208,43 @@ export async function updatePriceData (ctx: MutationCtx, figureId: Id<'figures'>
     } : undefined
   })
 }
+
+// The same steps for checks that run in the cloud. See cloud.ts. Internal, so they need no secret.
+
+export const setCloudRates = internalMutation({
+  args: { perJpy: v.record(v.string(), v.number()) },
+  handler: async (ctx, { perJpy }) => await saveRates(ctx, perJpy)
+})
+
+export const startCloudJob = internalMutation({
+  args: { jobId: v.id('jobs') },
+  handler: async (ctx, { jobId }) => {
+    const job = await ctx.db.get(jobId)
+
+    return job?.inCloud && job.status === 'queued' ? await startJob(ctx, job) : null
+  }
+})
+
+export const finishCloudJob = internalMutation({
+  args: { jobId: v.id('jobs'), listings: parsedListings },
+  handler: async (ctx, { jobId, listings }) => {
+    // It may have been given to the owner's computer in the meantime
+    if ((await ctx.db.get(jobId))?.inCloud) await finishShop(ctx, jobId, listings)
+  }
+})
+
+// For the checks the cloud couldn't do or never finished
+export const giveToOwner = internalMutation({
+  args: { jobIds: v.array(v.id('jobs')), requestedAt: v.optional(v.number()) },
+  handler: async (ctx, { jobIds, requestedAt }) => {
+    for (const jobId of jobIds) {
+      const job = await ctx.db.get(jobId)
+
+      if (!job?.inCloud || (job.status !== 'queued' && job.status !== 'running')) continue
+      // A later request has its own deadline
+      if (requestedAt !== undefined && job.requestedAt !== requestedAt) continue
+
+      await ctx.db.patch(jobId, { status: 'queued', inCloud: undefined })
+    }
+  }
+})

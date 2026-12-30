@@ -13,11 +13,15 @@ import { useToast } from '../../store/ToastContext'
 import { barcodeRegex } from '../../mixins/barcodeRegex'
 import { mfcLinkRegex } from '../../mixins/mfcLinkRegex'
 import { useClick } from '../../store/ClickContext'
+import { errorText, useAuth } from '../../store/AuthContext'
 
 export default function Search () {
   const router = useRouter()
   const { clickTarget } = useClick()
   const { updateToast } = useToast()
+  const { user, session, checkSignedIn } = useAuth()
+  const isKnown = user !== undefined
+  const isSignedIn = !!user
   const find = useMutation(api.figures.find)
   const [query, setQuery] = useState('')
   const [searchedText, setSearchedText] = useState('')
@@ -38,7 +42,7 @@ export default function Search () {
     setJobId(null)
     setQuery('')
     setSearchedText('')
-    router.push(`/figure/${figureId}`)
+    router.push(`/figure?id=${figureId}`)
   }
 
   function onKeyDown (e: React.KeyboardEvent) {
@@ -60,12 +64,17 @@ export default function Search () {
   }, [query])
 
   useEffect(() => {
-    if (!lookup) return
+    if (!lookup || !isKnown) return
 
-    find({ input: lookup })
-      .then(({ figureId, jobId }) => figureId ? goToFigure(figureId) : setJobId(jobId))
-      .catch(() => updateToast('Couldn\'t look that figure up.', 'error'))
-  }, [lookup])
+    find({ session, input: lookup })
+      .then(({ figureId, jobId, needsSignIn }) => {
+        if (figureId) goToFigure(figureId)
+        else if (needsSignIn) checkSignedIn()
+        else setJobId(jobId)
+      })
+      .catch(error => updateToast(errorText(error, 'Couldn\'t look that figure up.'), 'error'))
+    // Again after signing in, for a figure that needed it
+  }, [lookup, isKnown, isSignedIn])
 
   useEffect(() => {
     if (importJob?.status === 'done' && importJob.figureId) goToFigure(importJob.figureId)
@@ -128,7 +137,7 @@ export default function Search () {
                     results.map((result, i) => (
                       <li key={result._id} id={`SearchResult-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)}>
                         <Link
-                          href={`/figure/${result._id}`}
+                          href={`/figure?id=${result._id}`}
                           tabIndex={-1}
                           className={`flex items-center gap-3 px-3 py-1.5 text-black hover:no-underline dark:text-white ${i === active ? 'bg-slate-200 dark:bg-gray-600' : ''}`}
                           onClick={() => setQuery('')}

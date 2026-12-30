@@ -7,6 +7,9 @@ import { useCurrency } from "../../store/CurrencyContext"
 import { useShops } from "../../store/ShopsContext"
 import { useToast } from "../../store/ToastContext"
 import { shops } from "../../data/shopsClient"
+import { canCheckAgain } from "../../data/limits"
+import { errorText, useAuth } from "../../store/AuthContext"
+import useCrawlerIsOn from "../_utils/useCrawlerIsOn"
 import type { Figure } from "../../types/Figure"
 import type { Listing } from "../../types/Listing"
 import CurrencySelect from "../Navbar/CurrencySelect"
@@ -18,19 +21,19 @@ import ShopFlag from "../_utils/ShopFlag"
 import BestPrices from "./BestPrices"
 import ShopResults, { hasPrice, resultsAreAccurate } from "./ShopResults"
 
-const REFRESH_DELAY = 1000 * 60 * 10
-
 const CONDITIONS = [['all', 'All'], ['new', 'New'], ['used', 'Used']] as const
 
 const countShops = (count: number) => `${count} shop${count === 1 ? '' : 's'}`
 
-export default function Listings ({ figure }: { figure: Figure }) {
+export default function Listings ({ figure, mayHide }: { figure: Figure, mayHide: boolean }) {
   const data = useQuery(api.listings.forFigure, { figureId: figure._id })
   const requestSearch = useMutation(api.listings.requestSearch)
   const markWrong = useMutation(api.listings.markWrong)
   const { convert } = useCurrency()
   const { enabledShops } = useShops()
   const { updateToast } = useToast()
+  const { user, session, checkSignedIn } = useAuth()
+  const crawlerIsOn = useCrawlerIsOn()
   const [condition, setCondition] = useState<typeof CONDITIONS[number][0]>('all')
   const [showShopsModal, setShowShopsModal] = useState(false)
 
@@ -71,11 +74,12 @@ export default function Listings ({ figure }: { figure: Figure }) {
 
   if (!data) return <div className="flex flex-col gap-4"><div className="skeleton h-24" /><div className="skeleton h-12" /><div className="skeleton h-20" /><div className="skeleton h-20" /></div>
 
-  const canRefresh = ({ status, lastSuccess }: { status: string, lastSuccess?: number }) => {
-    return status === 'failed' || (status === 'done' && (lastSuccess || 0) + REFRESH_DELAY <= Date.now())
-  }
+  const canRefresh = (job: Parameters<typeof canCheckAgain>[0]) => canCheckAgain(job, !!user?.isAdmin)
   const newShops = enabledShops.filter(shop => !results.some(result => result.shop === shop))
-  const searching = results.filter(result => result.isSearching)
+  // Waiting for the owner's computer, which may be off
+  const waiting = results.filter(result => result.status === 'queued' && !result.inCloud && !crawlerIsOn)
+  const searching = results.filter(result => result.isSearching && !waiting.includes(result))
+  const asked = results.length - waiting.length
   const refreshable = results.filter(canRefresh).map(result => result.shop)
   const found = results.filter(result => result.listings.length)
   const filteredOut = results.filter(result => result.total && !result.listings.length)
@@ -83,16 +87,18 @@ export default function Listings ({ figure }: { figure: Figure }) {
   const empty = results.filter(result => !result.total && result.status === 'done')
 
   function search (shops: string[]) {
-    requestSearch({ figureId: figure._id, shops }).catch(() => updateToast('Couldn\'t start the search.', 'error'))
+    if (!checkSignedIn()) return
+
+    requestSearch({ session, figureId: figure._id, shops }).catch(error => updateToast(errorText(error, 'Couldn\'t start the search.'), 'error'))
   }
 
   function hide (listing: Listing) {
     const onError = () => updateToast('Couldn\'t change that result.', 'error')
 
-    markWrong({ listingId: listing._id })
+    markWrong({ session, listingId: listing._id })
       .then(() => updateToast('Hidden, also in later searches.', 'info', {
         label: 'Undo',
-        run: () => markWrong({ listingId: listing._id, isWrong: false }).catch(onError)
+        run: () => markWrong({ session, listingId: listing._id, isWrong: false }).catch(onError)
       }))
       .catch(onError)
   }
@@ -159,15 +165,23 @@ export default function Listings ({ figure }: { figure: Figure }) {
             <div className="card overflow-hidden">
               <p className="flex items-center gap-3 px-4 py-3">
                 <LoadingSpinner />
-                <span><strong>{results.length - searching.length} of {countShops(results.length)} done.</strong> Searching {searching.map(result => shops[result.shop].name).join(', ')}</span>
+                <span><strong>{asked - searching.length} of {countShops(asked)} done.</strong> Searching {searching.map(result => shops[result.shop].name).join(', ')}</span>
               </p>
               <div className="h-1 bg-zinc-200 dark:bg-zinc-700">
-                <div className="h-full origin-left bg-sky-600 transition-transform duration-500" style={{ transform: `scaleX(${1 - searching.length / results.length})` }} />
+                <div className="h-full origin-left bg-sky-600 transition-transform duration-500" style={{ transform: `scaleX(${1 - searching.length / asked})` }} />
               </div>
             </div>
           )
         }
       </div>
+
+      {
+        waiting.length > 0 && (
+          <p className="card px-4 py-3">
+            <strong>{countShops(waiting.length)} will be checked later:</strong> {waiting.map(result => shops[result.shop].name).join(', ')}. You can close this page and come back.
+          </p>
+        )
+      }
 
       {
         found.map(result => (
@@ -180,10 +194,10 @@ export default function Listings ({ figure }: { figure: Figure }) {
             isNsfw={figure.name.includes('NSFW')}
             lastSuccess={result.lastSuccess}
             error={result.status === 'failed' ? result.error : undefined}
-            isSearching={result.isSearching}
+            isSearching={searching.includes(result)}
             canRefresh={canRefresh(result)}
             refresh={() => search([result.shop])}
-            hide={hide}
+            hide={mayHide ? hide : undefined}
           />
         ))
       }
