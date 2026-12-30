@@ -27,7 +27,7 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_CONVEX_URL: https://notable-labrador-817.convex.cloud
-          NEXT_PUBLIC_GOOGLE_CLIENT_ID: 342246520545-aaiic10fhth3c45f5lkficsrq505ugf1.apps.googleusercontent.com
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: 523443622075-lhufdiibqc3fl9tibd1dk1ikpumhoe2p.apps.googleusercontent.com
       - uses: actions/upload-pages-artifact@v5
         with:
           path: out

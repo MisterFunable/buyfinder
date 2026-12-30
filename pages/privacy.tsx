@@ -28,7 +28,7 @@ export default function Privacy () {
           </p>
           <h2 className="mt-4 text-xl font-bold">Delete your data</h2>
           <p>
-            Write to the contact address that Google shows when you sign in, or open an issue on <a className="underline" href="https://github.com/MisterFunable/buyfinder/issues">GitHub</a>. Issues are public, so don&apos;t put personal details there.
+            Write to the contact address that Google shows when you sign in, and we&apos;ll delete your account&apos;s data.
           </p>
         </div>
       </div>
