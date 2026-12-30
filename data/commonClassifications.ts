@@ -1,5 +1,6 @@
 export const COMMON_CLASSIFICATIONS = [
   ["nendoroid", "ねんどろいど"],
+  ["nendoroidmore", "ねんどろいどもあ"],
   ["figma", "フィグマ"],
   ["plamatea", "プラマテア"],
   ["popupparade", "ポップアップパレード"],

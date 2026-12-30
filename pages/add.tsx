@@ -6,6 +6,7 @@ import { ConvexError } from 'convex/values'
 import { api } from '../convex/_generated/api'
 import Button from '../components/_utils/Button'
 import TextInput from '../components/_utils/TextInput'
+import figureFormArgs, { FormField, FormValues } from '../lib/figureFormArgs'
 import { useToast } from '../store/ToastContext'
 
 const FIELDS = [
@@ -16,15 +17,19 @@ const FIELDS = [
   ['manufacturer', 'Manufacturer', 'Good Smile Company'],
   ['classification', 'Product line', 'Nendoroid'],
   ['image', 'Link to a picture', 'https://...']
-] as const
+] as const satisfies readonly (readonly [FormField, string, string])[]
 
-type Field = typeof FIELDS[number][0]
+const JAPANESE_NAMES = [
+  ['jp.char', 'Character', '初音ミク'],
+  ['jp.origin', 'Series', 'ボーカロイド'],
+  ['jp.classification', 'Product line', 'ねんどろいど']
+] as const satisfies readonly (readonly [FormField, string, string])[]
 
 export default function AddFigure () {
   const router = useRouter()
   const add = useMutation(api.figures.add)
   const { updateToast } = useToast()
-  const [values, setValues] = useState<Partial<Record<Field, string>>>({})
+  const [values, setValues] = useState<FormValues>({})
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
@@ -36,9 +41,7 @@ export default function AddFigure () {
     setIsSaving(true)
 
     try {
-      const filled = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value))
-
-      router.push(`/figure/${await add({ ...filled, name: filled.name || '' })}`)
+      router.push(`/figure/${await add(figureFormArgs(values))}`)
     } catch (error) {
       updateToast(error instanceof ConvexError ? error.data as string : 'Couldn\'t save the figure.', 'error')
       setIsSaving(false)
@@ -67,6 +70,23 @@ export default function AddFigure () {
             />
           ))
         }
+        <fieldset className="flex flex-col gap-4 rounded-md border border-zinc-300 p-4 dark:border-zinc-600">
+          <legend className="px-2">Japanese names (optional)</legend>
+          <p className="text-sm">Some Japanese shops, such as Good Smile Shop, only find a figure by its Japanese names.</p>
+          {
+            JAPANESE_NAMES.map(([name, title, placeholder]) => (
+              <TextInput
+                key={name}
+                name={name}
+                title={title}
+                type="text"
+                placeholder={placeholder}
+                value={values[name] || ''}
+                update={value => setValues(prev => ({ ...prev, [name]: value }))}
+              />
+            ))
+          }
+        </fieldset>
         <Button type="submit" isLoading={isSaving}>Save</Button>
       </form>
     </>

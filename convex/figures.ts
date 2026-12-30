@@ -132,10 +132,19 @@ export const add = mutation({
     origin: v.optional(v.string()),
     manufacturer: v.optional(v.string()),
     classification: v.optional(v.string()),
-    image: v.optional(v.string())
+    image: v.optional(v.string()),
+    // Japanese names, for the shops that are searched in Japanese
+    jp: v.optional(v.object({
+      char: v.optional(v.string()),
+      origin: v.optional(v.string()),
+      classification: v.optional(v.string())
+    }))
   },
-  handler: async (ctx, { jan, image, ...args }) => {
+  handler: async (ctx, { jan, image, jp = {}, ...args }) => {
     if (!args.name.trim()) throw new ConvexError('Enter a name.')
+    // The crawler only looks at the Japanese name of something that has an English one
+    if (jp.char && !args.char) throw new ConvexError('Enter the character in English too.')
+    if (jp.origin && !args.origin) throw new ConvexError('Enter the series in English too.')
     if (jan && !new RegExp(`^${barcodeRegex.source}$`).test(jan)) throw new ConvexError('That barcode doesn\'t look like a JAN.')
     if (image && !/^https:\/\//.test(image)) throw new ConvexError('The picture must be an https link.')
 
@@ -145,6 +154,6 @@ export const add = mutation({
       if (known) return known.figureId
     }
 
-    return await saveFigure(ctx, { ...args, image, releases: jan ? [{ jan }] : [], jp: {} })
+    return await saveFigure(ctx, { ...args, image, releases: jan ? [{ jan }] : [], jp })
   }
 })

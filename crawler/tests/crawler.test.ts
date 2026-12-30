@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
+import figureFormArgs from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
 import getResults, { checkTitle, parseAPIResults } from '../matching'
 import { parseListings, searchShop } from '../shopSearch'
@@ -52,6 +53,17 @@ describe('parseListings', () => {
   })
 })
 
+describe('figureFormArgs', () => {
+  it('sends nothing Japanese when those fields are empty', () => {
+    expect(figureFormArgs({ name: ' Miku ', char: '', 'jp.char': ' ', 'jp.origin': '' })).toEqual({ name: 'Miku' })
+  })
+
+  it('groups the Japanese names', () => {
+    expect(figureFormArgs({ name: 'Miku', char: 'Hatsune Miku', 'jp.char': ' 初音ミク ', 'jp.classification': 'ねんどろいど' }))
+      .toEqual({ name: 'Miku', char: 'Hatsune Miku', jp: { char: '初音ミク', classification: 'ねんどろいど' } })
+  })
+})
+
 describe('checkTitle', () => {
   const byHand = (data: Partial<CrawlFigure>): CrawlFigure => ({ _id: 'figure', name: 'Figure', classification: 'Nendoroid', manufacturer: 'Good Smile Company', releases: [], jp: {}, ...data })
   const urara = byHand({ char: 'Haru Urara', origin: 'Uma Musume Pretty Derby' })
@@ -59,6 +71,13 @@ describe('checkTitle', () => {
 
   it('accepts "action figure" when the category is unknown', async () => {
     expect(await checkTitle('Umamusume: Pretty Derby Nendoroid Action Figure Haru Urara 10 cm Good Smile', urara, shops.ixudeviance)).toBe(true)
+  })
+
+  it('tells a Nendoroid from a Nendoroid More', async () => {
+    const himmel = byHand({ char: 'Himmel', jp: { char: 'ヒンメル', classification: 'ねんどろいど' } })
+
+    expect(await checkTitle('ねんどろいど ヒンメル', himmel, shops.goodsmileshop)).toBe(true)
+    expect(await checkTitle('ねんどろいどもあ 石像ヒンメル', himmel, shops.goodsmileshop)).toBe(false)
   })
 
   it('leaves other products of the same character out', async () => {
@@ -86,7 +105,7 @@ describe('parseAPIResults', () => {
 describe('searchShop', () => {
   let server: Server
   const requests: string[] = []
-  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance } }
+  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance }, goodsmile: { ...shops.goodsmileshop } }
   const card = (title: string, url: string, price: string, soldOut = false) => `
     <div class="grid-item"><div class="product-item ${soldOut ? 'sold-out' : ''}"><div class="product-bottom">
       <a class="product-title" href="${url}">${title}</a>
@@ -115,6 +134,13 @@ describe('searchShop', () => {
         ] : []
 
         return res.setHeader('content-type', 'application/json').end(JSON.stringify({ products }))
+      }
+
+      if (url.pathname === '/goodsmile/ja/search/list') {
+        const { search_keyword, search_status } = JSON.parse(url.searchParams.get('filter')!)
+
+        return res.end(search_keyword === 'ねんどろいど 初音ミク' && search_status === '2' ? `<div class="p-product-list__item"><a class="p-product-list__link" href="/ja/product/1">
+          <h2 class="c-title">ねんどろいど 初音ミク</h2><div class="b-product-item__price"><span class="c-price__main">￥6,500</span></div></a></div>` : '')
       }
 
       if (url.pathname === '/waiting') return res.end('<html><head><meta http-equiv="refresh" content="0;url=/waiting?_sc=1"></head></html>')
@@ -150,6 +176,7 @@ describe('searchShop', () => {
     shops.figuya.apiURL = `${base}/waiting`
     shops.goodsmileshopeu.url = `${base}/europe`
     shops.ixudeviance.url = `${base}/ixu`
+    shops.goodsmileshop.url = `${base}/goodsmile`
   })
 
   afterAll(() => {
@@ -159,6 +186,7 @@ describe('searchShop', () => {
     Object.assign(shops.figuya, original.figuya)
     Object.assign(shops.goodsmileshopeu, original.europe)
     Object.assign(shops.ixudeviance, original.ixu)
+    Object.assign(shops.goodsmileshop, original.goodsmile)
     server.close()
   })
 
@@ -186,6 +214,13 @@ describe('searchShop', () => {
   it('reads shops whose answer is a bare list, even an empty one', async () => {
     expect(await searchShop(figure, 'akibahobby', null)).toMatchObject([{ price: 6800, currency: 'JPY' }])
     expect(await searchShop({ ...figure, releases: [{ jan: '4580590999999' }] }, 'akibahobby', null)).toEqual([])
+  })
+
+  it('searches Good Smile Shop with the Japanese names', async () => {
+    const byHand = { ...figure, category: undefined }
+
+    expect(await searchShop({ ...byHand, jp: { char: '初音ミク', classification: 'ねんどろいど' } }, 'goodsmileshop', null)).toMatchObject([{ price: 6500, currency: 'JPY' }])
+    expect(await searchShop({ ...byHand, jp: {} }, 'goodsmileshop', null)).toEqual([])
   })
 
   it('sends the barcode to iXu Deviance and keeps what can be ordered', async () => {
