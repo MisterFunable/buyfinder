@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
+import type { Doc } from './_generated/dataModel'
 import { updatePriceData } from './crawler'
 import { ENABLED_SHOPS } from '../data/enabledShops'
 
@@ -66,12 +67,14 @@ export const priceHistory = query({
   args: { figureId: v.id('figures') },
   handler: async (ctx, { figureId }) => {
     const prices = await ctx.db.query('prices').withIndex('by_figure', q => q.eq('figureId', figureId)).order('desc').take(500)
-    const wrong = new Set<string>()
+    const listings = new Map<string, Doc<'listings'> | null>()
 
-    for (const listingId of new Set(prices.map(price => price.listingId))) {
-      if ((await ctx.db.get(listingId))?.isWrong) wrong.add(listingId)
-    }
+    for (const listingId of new Set(prices.map(price => price.listingId))) listings.set(listingId, await ctx.db.get(listingId))
 
-    return prices.filter(price => !wrong.has(price.listingId)).reverse().map(({ at, price, currency, condition }) => ({ at, price, currency, condition }))
+    return prices.reverse().flatMap(({ listingId, at, price, currency, condition }) => {
+      const listing = listings.get(listingId)
+
+      return listing && !listing.isWrong ? [{ listingId, at, price, currency, condition, until: listing.isActive ? null : listing.lastSeen }] : []
+    })
   }
 })

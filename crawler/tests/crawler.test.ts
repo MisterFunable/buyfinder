@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
+import lowestPerDay from '../../lib/lowestPerDay'
 import figureFormArgs from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
 import getResults, { checkTitle, parseAPIResults } from '../matching'
@@ -311,5 +312,31 @@ describe('MyFigureCollection pages', () => {
     const html = `<div class="data">${field('Name', '<strong>Hatsune Miku</strong>')}${field('Original name', '初音ミク')}${field('Aliases', 'Miku <small>(Nickname)</small><br>ミク')}</div>`
 
     expect(parseEntry(html)).toEqual({ name: 'Hatsune Miku', originalName: '初音ミク', altNames: ['Miku', 'ミク'] })
+  })
+})
+
+describe('lowestPerDay', () => {
+  const day = (n: number, hour = 12) => Date.UTC(2026, 11, n, hour)
+
+  it('keeps an unchanged price on later days', () => {
+    expect(lowestPerDay([
+      { listingId: 'cheap', at: day(1), until: null, value: 6687 },
+      { listingId: 'other', at: day(2), until: null, value: 9572 }
+    ])).toEqual([{ x: '2026-12-01', y: 6687 }, { x: '2026-12-02', y: 6687 }])
+  })
+
+  it('drops listings that are no longer for sale', () => {
+    expect(lowestPerDay([
+      { listingId: 'cheap', at: day(1), until: day(1, 15), value: 6687 },
+      { listingId: 'other', at: day(2), until: null, value: 9572 }
+    ]).at(-1)).toEqual({ x: '2026-12-02', y: 9572 })
+  })
+
+  it('follows a price that goes up, and takes the lowest of one day', () => {
+    expect(lowestPerDay([
+      { listingId: 'a', at: day(1), until: null, value: 100 },
+      { listingId: 'a', at: day(2), until: null, value: 150 },
+      { listingId: 'a', at: day(2, 18), until: null, value: 200 }
+    ])).toEqual([{ x: '2026-12-01', y: 100 }, { x: '2026-12-02', y: 150 }])
   })
 })

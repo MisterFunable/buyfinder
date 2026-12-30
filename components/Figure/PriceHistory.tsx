@@ -6,6 +6,7 @@ import 'chartjs-adapter-moment'
 import { api } from "../../convex/_generated/api"
 import type { Figure } from "../../types/Figure"
 import { useCurrency } from "../../store/CurrencyContext"
+import lowestPerDay from "../../lib/lowestPerDay"
 import formatPrice from "../../lib/formatPrice"
 
 const COLORS = { new: 'rgb(2, 132, 199)', used: 'rgb(202, 138, 4)' }
@@ -34,20 +35,15 @@ export default function PriceHistory ({ figure }: { figure: Figure }) {
 
   // The lowest price of each day
   const datasets = useMemo(() => (['new', 'used'] as const).map(condition => {
-    const days = new Map<string, number>()
+    const points = (prices || []).flatMap(({ listingId, at, until, ...price }) => {
+      const value = price.condition === condition ? convert(price.price, price.currency) : null
 
-    for (const price of prices || []) {
-      if (price.condition !== condition) continue
-
-      const day = new Date(price.at).toISOString().slice(0, 10)
-      const value = convert(price.price, price.currency)
-
-      if (value !== null) days.set(day, Math.min(value, days.get(day) ?? Infinity))
-    }
+      return value === null ? [] : [{ listingId, at, until, value }]
+    })
 
     return {
       label: LABELS[condition],
-      data: [...days].map(([x, y]) => ({ x, y })),
+      data: lowestPerDay(points),
       borderColor: COLORS[condition],
       backgroundColor: COLORS[condition],
       borderWidth: 2,
