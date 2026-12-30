@@ -4,7 +4,7 @@ import { useRouter } from 'next/router'
 import { useEffect } from 'react'
 import { useQuery } from 'convex/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
+import { faArrowUpRightFromSquare, faPen } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../../convex/_generated/api'
 import Listings from '../../components/Figure/Listings'
 import PriceHistory from '../../components/Figure/PriceHistory'
@@ -55,7 +55,7 @@ export default function FigurePage () {
   const release = figure.releases.findLast(release => !!release.date)
   const listPrice = figure.releases.findLast(release => !!release.price)
   const jans = [...new Set(figure.releases.flatMap(release => release.jan ? [release.jan] : []))]
-  const summary = [figure.origin, figure.classification, figure.scale, figure.manufacturer].filter(Boolean).join(' · ')
+  const summary = [figure.origin, figure.classification, figure.version, figure.scale, figure.manufacturer].filter(Boolean).join(' · ')
   const hasDetails = !!(release || listPrice || figure.priceData || figure.char || figure.sculptor || jans.length || figure.mfcLink)
 
   return (
@@ -67,10 +67,14 @@ export default function FigurePage () {
       <div className="page grid gap-x-6 gap-y-4 py-6 md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] lg:grid-cols-[20rem_minmax(0,1fr)]">
         <header className="flex items-center gap-4 md:col-start-2">
           <FigureImage figure={figure} size="small" className="h-24 w-20 shrink-0 rounded-lg object-cover shadow-md md:hidden" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="break-words text-2xl font-bold leading-tight md:text-3xl">{figure.name}</h1>
             {!!summary && <p className="muted mt-1">{summary}</p>}
           </div>
+          <Link href={`/edit?id=${figure._id}`} title="Edit this figure" className="card pressable flex h-10 shrink-0 items-center self-start px-3 text-black dark:text-white">
+            <FontAwesomeIcon icon={faPen} className="text-sm" />
+            <span className="ml-2 hidden sm:inline">Edit</span>
+          </Link>
         </header>
 
         <div className="flex min-w-0 flex-col gap-4 md:col-start-2">

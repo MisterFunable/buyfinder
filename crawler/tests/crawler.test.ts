@@ -5,7 +5,7 @@ import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import lowestPerDay from '../../lib/lowestPerDay'
-import figureFormArgs from '../../lib/figureFormArgs'
+import figureFormArgs, { figureFormValues } from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
 import getResults, { checkTitle, parseAPIResults } from '../matching'
 import { parseListings, searchShop } from '../shopSearch'
@@ -65,6 +65,15 @@ describe('figureFormArgs', () => {
   })
 })
 
+describe('figureFormValues', () => {
+  it('fills the edit form so that saving it changes nothing', () => {
+    const args = { name: 'Gojo', jan: '4580590123456', char: 'Satoru Gojo', version: 'Suit Ver.', jp: { char: '五条悟' } }
+    const { jan, ...saved } = args
+
+    expect(figureFormArgs(figureFormValues({ ...saved, releases: [{ date: '2026-05' }, { jan }] }))).toEqual(args)
+  })
+})
+
 describe('checkTitle', () => {
   const byHand = (data: Partial<CrawlFigure>): CrawlFigure => ({ _id: 'figure', name: 'Figure', classification: 'Nendoroid', manufacturer: 'Good Smile Company', releases: [], jp: {}, ...data })
   const urara = byHand({ char: 'Haru Urara', origin: 'Uma Musume Pretty Derby' })
@@ -91,6 +100,30 @@ describe('checkTitle', () => {
     expect(await checkTitle('Nendoroid Doll Satoru Gojo Jujutsu Kaisen Good Smile', gojo, shops.plazajapan)).toBe(false)
     expect(await checkTitle('ねんどろいどぷらす 五条悟', gojo, shops.goodsmileshop)).toBe(false)
     expect(await checkTitle('Good Smile Nendoroid Plus Rubber Mascot Satoru Gojo Jujutsu Kaisen', strap, shops.plazajapan)).toBe(true)
+  })
+
+  it('tells the versions of a figure apart', async () => {
+    const standard = byHand({ name: 'Nendoroid Satoru Gojo', char: 'Satoru Gojo', origin: 'Jujutsu Kaisen', jp: { char: '五条悟', classification: 'ねんどろいど' } })
+    const suit = { ...standard, version: 'Suit Ver.' }
+    const matches = (title: string, figure: CrawlFigure, shop = 'plazajapan') => checkTitle(title, figure, shops[shop])
+
+    const plain = 'Good Smile Company Nendoroid Satoru Gojo Figure (Jujutsu Kaisen)'
+    const inSuit = 'Good Smile Company Nendoroid Satoru Gojo: Suit Ver. Figure (Jujutsu Kaisen)'
+    const atSchool = 'Good Smile Company - Jujutsu Kaisen - Nendoroid Figure Satoru Gojo: Tokyo Jujutsu High School Ver.'
+
+    expect(await matches(plain, standard)).toBe(true)
+    expect(await matches(inSuit, standard)).toBe(false)
+    expect(await matches(atSchool, standard, 'ixudeviance')).toBe(false)
+    expect(await matches('ねんどろいど 五条悟 東京呪術高専Ver.', standard, 'goodsmileshop')).toBe(false)
+
+    expect(await matches(plain, suit)).toBe(false)
+    expect(await matches(inSuit, suit)).toBe(true)
+    expect(await matches(atSchool, suit, 'ixudeviance')).toBe(false)
+    expect(await matches('ねんどろいど 五条悟', suit, 'goodsmileshop')).toBe(false)
+    expect(await matches('ねんどろいど 五条悟 スーツVer.', { ...suit, jp: { ...suit.jp, version: 'スーツVer.' } }, 'goodsmileshop')).toBe(true)
+
+    // The version can also be part of the name
+    expect(await matches(inSuit, { ...standard, name: 'Nendoroid Satoru Gojo Suit Ver.' })).toBe(true)
   })
 
   it('leaves other products of the same character out', async () => {

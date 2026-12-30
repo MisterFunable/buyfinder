@@ -1079,6 +1079,32 @@ async function termIsContainedInTitle (termsToCheck: [SearchTerm, number | null]
   return true
 }
   
+const VERSION_MARK = /(?<![a-z])ver(?:sion(?![a-z])|\.|(?![a-z]))|バージョン/i
+
+// "Suit Ver." names a version. Without such a mark, a title is about the standard one.
+function isOtherVersion (title: string, figure: Figure) {
+  const versions = [figure.version, figure.jp?.version].filter((version): version is string => !!version)
+  const mark = VERSION_MARK.exec(title)
+
+  if (mark) {
+    const word = cleanString(title.slice(0, mark.index).trim().split(/[\s:：()（）[\]【】「」,、~～-]+/).filter(Boolean).at(-1) || '')
+
+    if (!word) return false
+
+    const known = [figure.name, ...versions].map(text => cleanString(text))
+
+    if (known.some(text => text.includes(word))) return false
+
+    // An English version can't be compared with a Japanese title
+    return !(versions.length && !figure.jp?.version && /[^\u0000-\u024F]/.test(word))
+  }
+
+  const marked = versions.filter(version => VERSION_MARK.test(version))
+  const cleanTitle = cleanString(title)
+
+  return marked.length > 0 && !marked.some(version => version.replace(VERSION_MARK, ' ').split(/\s+/).filter(Boolean).every(word => cleanTitle.includes(cleanString(word))))
+}
+
 export async function checkTitle (title: string, figure: Figure, shop: Shop, references: string[] = []) {
   const lowerCaseTitle = cleanString(title)
 
@@ -1137,6 +1163,8 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
 
     return false
   }
+
+  if (isOtherVersion(title, figure)) return false
 
   const studioName = (/\w+\sstudios?/i.exec(title) || [])[0]
 
