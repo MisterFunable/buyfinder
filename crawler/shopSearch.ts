@@ -21,8 +21,6 @@ async function getQueries (figure: CrawlFigure, shop: Shop) {
   const terms = shop.termsLang === 'jp' && Object.values(figure.jp).some(Boolean) ? figure.jp : figure
   const jans = shop.searchTerms.includes('jan') ? [...new Set(figure.releases.flatMap(release => release.jan ? [release.jan] : []))] : []
 
-  if (jans.length && !shop.retryIfResults && !shop.retryIfNoResults) return { terms, queries: jans }
-
   const keywords = await getSearches(terms, shop.searchTerms.filter(term => term !== 'jan'), figure, shop)
   const unique = [...new Set(keywords.map(search => search.replaceAll(/[\u0300-\u036f]/g, '')).filter(Boolean))]
 
@@ -31,6 +29,9 @@ async function getQueries (figure: CrawlFigure, shop: Shop) {
 
   // A figure that was added by hand may only have a name
   if (!unique.length && !jans.length) unique.push(figure.name)
+
+  // A re-run has a new barcode, so one search by name follows. The other shops need more than one.
+  if (jans.length && !shop.retryIfResults && !shop.retryIfNoResults) return { terms, queries: [...jans, ...[short || unique[0]].filter(Boolean)] }
 
   return { terms, queries: [...new Set([...jans, ...unique.slice(0, MAX_KEYWORD_SEARCHES), ...(short ? [short] : [])])] }
 }

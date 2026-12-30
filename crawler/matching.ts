@@ -359,8 +359,6 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
       subItems = selectorHandler(shop.subResultsSelector, item)
     }
 
-    let ignoreUsed = false
-
     subItems = subItems.filter(subItem => {
       if (shop.itemInfoSelector && subItem[shop.itemInfoSelector]) subItem = subItem[shop.itemInfoSelector]
 
@@ -386,10 +384,6 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
           return false
         }
 
-        if (!!inStockItem[inStockSelector] === false && shop.name === 'Solaris Japan' && ['Brand New', 'Early Bird'].includes(inStockItem.title) && inStockItem.price.amount !== '0.0') {
-          ignoreUsed = true
-        }
-          
         return !!inStockItem[inStockSelector]
       }
 
@@ -527,7 +521,6 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
         isDomesticShippingOnly
       }
     })
-    .filter(result => result.condition !== 'used' || !ignoreUsed)
 
     let subResults: UnparsedListing[] = []
 
@@ -1111,6 +1104,28 @@ function isOtherVersion (title: string, figure: Figure) {
 const LINES_WITHOUT_SCALE = /nendoroid|ネンドロイド|popupparade|lookup/
 const SCALE = /(?<![\d/／])1[/／]\d{1,2}(?![\d/／])/
 
+// Shops always name these lines, so a title without the name is another product of the same character
+const NAMED_LINES = ['nendoroid', 'figma', 'popupparade', 'lookup'].map(line => NORMALIZED_COMMON_CLASSIFICATIONS.find(([name]) => name === line)!)
+const DX_MARK = /(?<![a-z])dx(?![a-z])/i
+
+function isOtherLine (title: string, figure: Figure) {
+  const names = NAMED_LINES.find(names => names.some(name => cleanString(figure.classification || '').includes(name)))
+
+  if (!names) return false
+
+  const cleanTitle = cleanString(title)
+
+  if (!names.some(name => cleanTitle.includes(name))) return true
+
+  // The DX edition is sold next to the plain one, under the same name
+  const isDx = [figure.name, figure.title, figure.version, figure.numbering, figure.jp?.title, figure.jp?.version].some(text => DX_MARK.test(text || ''))
+
+  return isDx !== DX_MARK.test(title)
+}
+
+// These two sell each other's figures, and shops name either one or both
+const SISTER_MAKERS = ['goodsmile', 'maxfactory']
+
 export async function checkTitle (title: string, figure: Figure, shop: Shop, references: string[] = []) {
   const lowerCaseTitle = cleanString(title)
 
@@ -1171,6 +1186,7 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
   }
 
   if (isOtherVersion(title, figure)) return false
+  if (isOtherLine(title, figure)) return false
   if (LINES_WITHOUT_SCALE.test(cleanString(figure.classification || '')) && !figure.scale?.includes('/') && SCALE.test(title)) return false
 
   const studioName = (/\w+\sstudios?/i.exec(title) || [])[0]
@@ -1245,6 +1261,7 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
     return false
   }
 
+  const ownMakers = cleanString(`${figure.manufacturer || ''} ${figure.distributor || ''}`)
   const otherManufacturers = NORMALIZED_COMMON_MANUFACTURERS
     .filter(MANUFACTURERS => {
       return !MANUFACTURERS.find(MANUFACTURER => {
@@ -1253,6 +1270,7 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
         return cleanedString.includes(MANUFACTURER)
       })
     }) // removes the item's manufacturer and its synonyms from the list
+    .filter(([maker]) => !SISTER_MAKERS.includes(maker) || !SISTER_MAKERS.some(sister => ownMakers.includes(sister)))
   const wrongManufacturers = otherManufacturers.filter(MANUFACTURERS => MANUFACTURERS.find(MANUFACTURER => lowerCaseTitle.includes(MANUFACTURER)))
 
   if (wrongManufacturers.length > 0) {

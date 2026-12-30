@@ -132,6 +132,29 @@ describe('checkTitle', () => {
     expect(await matches(inSuit, { ...standard, name: 'Nendoroid Satoru Gojo Suit Ver.' })).toBe(true)
   })
 
+  it('tells a figma from other products of the same character', async () => {
+    const figma = (data: Partial<CrawlFigure>) => byHand({ classification: 'Figma', manufacturer: 'Max Factory', ...data })
+    const marcille = figma({ char: 'Marcille Donato', jp: { char: 'マルシル', classification: 'figma' } })
+
+    expect(await checkTitle('figma マルシル', marcille, shops.goodsmileshop)).toBe(true)
+    expect(await checkTitle('ダンジョン飯 マルシル コレクション BOX', marcille, shops.goodsmileshop)).toBe(false)
+    expect(await checkTitle('figma PLUS Marcille Donato Accessory', marcille, shops.kappahobby)).toBe(false)
+    expect(await checkTitle('Marcille Donato - Figma (#633) (Good Smile Company, Max Factory)', marcille, shops.kappahobby)).toBe(true)
+    expect(await checkTitle('Marcille Donato - Figma (Kotobukiya)', marcille, shops.kappahobby)).toBe(false)
+  })
+
+  it('tells the DX edition from the plain one', async () => {
+    const plain = byHand({ name: 'figma Frieren', char: 'Frieren', classification: 'Figma', jp: { char: 'フリーレン', classification: 'figma' } })
+    const dx = { ...plain, version: 'DX Edition' }
+
+    expect(await checkTitle('figma Frieren', plain, shops.kappahobby)).toBe(true)
+    expect(await checkTitle('figma Frieren DX Edition', plain, shops.kappahobby)).toBe(false)
+    expect(await checkTitle('figma Frieren', dx, shops.kappahobby)).toBe(false)
+    expect(await checkTitle('Frieren - Figma (#658-DX)', dx, shops.kappahobby)).toBe(true)
+    expect(await checkTitle('figma フリーレン', dx, shops.goodsmileshop)).toBe(false)
+    expect(await checkTitle('figma フリーレン DX Edition', dx, shops.goodsmileshop)).toBe(true)
+  })
+
   it('leaves other products of the same character out', async () => {
     expect(await checkTitle('Haru Urara - New Year♪ New Urara!', urara, shops.goodsmileshopeu)).toBe(false)
   })
@@ -147,6 +170,13 @@ describe('parseAPIResults', () => {
 
   it('skips products that the shop does not share', async () => {
     expect(await parseAPIResults(shops.solarisjapan, [null, product], figure)).toMatchObject([{ price: '50.0' }])
+  })
+
+  it('shows a pre-owned copy when the new one is sold out', async () => {
+    const variant = (title: string, availableForSale: boolean, amount: string) => ({ node: { title, availableForSale, price: { amount } } })
+    const soldOut = { ...product, variants: { edges: [variant('Brand New', false, '90.0'), variant('Pre Owned', true, '113.4')] } }
+
+    expect(await parseAPIResults(shops.solarisjapan, [soldOut], figure)).toMatchObject([{ price: '113.4', condition: 'used' }])
   })
 
   it('reports matches that the shop does not share, instead of finding nothing', async () => {
@@ -267,6 +297,11 @@ describe('searchShop', () => {
 
     expect(await searchShop(fern, 'kappahobby', null)).toMatchObject([{ title: 'Nendoroid Fern' }])
     expect(requests.at(-1)).toBe('Nendoroid Fern')
+  })
+
+  it('searches by name when the barcode finds nothing', async () => {
+    expect(await searchShop(figure, 'plazajapan', null)).toMatchObject([{ price: 6000, isAccurate: false }])
+    expect(requests.slice(-2)).toEqual([JAN, 'Nendoroid Hatsune Miku'])
   })
 
   it('never returns a result that was marked wrong', async () => {
