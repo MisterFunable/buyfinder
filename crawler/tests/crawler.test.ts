@@ -80,6 +80,18 @@ describe('checkTitle', () => {
     expect(await checkTitle('ねんどろいどもあ 石像ヒンメル', himmel, shops.goodsmileshop)).toBe(false)
   })
 
+  it('tells a Nendoroid from the other Nendoroid lines', async () => {
+    const gojo = byHand({ char: 'Satoru Gojo', origin: 'Jujutsu Kaisen', jp: { char: '五条悟', classification: 'ねんどろいど' } })
+    const strap = byHand({ ...gojo, classification: 'Nendoroid Plus', jp: { ...gojo.jp, classification: 'ねんどろいどぷらす' } })
+
+    expect(await checkTitle('Good Smile Nendoroid Satoru Gojo Jujutsu Kaisen', gojo, shops.plazajapan)).toBe(true)
+    expect(await checkTitle('ねんどろいど 五条悟', gojo, shops.goodsmileshop)).toBe(true)
+    expect(await checkTitle('Good Smile Nendoroid Plus Rubber Mascot Satoru Gojo Jujutsu Kaisen', gojo, shops.plazajapan)).toBe(false)
+    expect(await checkTitle('Nendoroid Doll Satoru Gojo Jujutsu Kaisen Good Smile', gojo, shops.plazajapan)).toBe(false)
+    expect(await checkTitle('ねんどろいどぷらす 五条悟', gojo, shops.goodsmileshop)).toBe(false)
+    expect(await checkTitle('Good Smile Nendoroid Plus Rubber Mascot Satoru Gojo Jujutsu Kaisen', strap, shops.plazajapan)).toBe(true)
+  })
+
   it('leaves other products of the same character out', async () => {
     expect(await checkTitle('Haru Urara - New Year♪ New Urara!', urara, shops.goodsmileshopeu)).toBe(false)
   })

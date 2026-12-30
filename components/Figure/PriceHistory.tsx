@@ -65,7 +65,9 @@ export default function PriceHistory ({ figure }: { figure: Figure }) {
     <section className="card p-4">
       <h2 className="font-bold">Lowest price per day</h2>
       {
-        days < 2 ? (
+        !prices ? (
+          <div className="skeleton mt-2 h-10" />
+        ) : days < 2 ? (
           <p className="muted mt-1 text-sm">{days ? 'One day so far. The chart starts when you search again another day.' : 'The history starts with your first search.'}</p>
         ) : (
           <div className="mt-2 h-52">

@@ -99,7 +99,7 @@ export default function Search () {
         aria-controls="SearchResults"
         aria-activedescendant={isOpen && results?.[active] ? `SearchResult-${active}` : undefined}
         className={`w-full rounded-lg placeholder:text-zinc-500 dark:placeholder:text-zinc-400 ${isHomePage ? 'h-14 bg-white pl-12 pr-4 text-lg shadow-lg dark:bg-zinc-800' : 'h-10 bg-zinc-100 pl-9 pr-3 shadow-inner dark:bg-zinc-800'}`}
-        placeholder="Enter keywords, a JAN or a MFC link"
+        placeholder="Name, barcode or MFC link"
         value={query}
         onKeyDown={onKeyDown}
         onFocus={() => setShowResults(true)}

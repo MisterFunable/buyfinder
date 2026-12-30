@@ -35,7 +35,7 @@ function Row ({ listing, isLowest, hide }: { listing: Listing, isLowest: boolean
           target="_blank"
           rel="nofollow noreferrer"
           title={listing.title}
-          className="line-clamp-2 break-words text-sm text-zinc-800 after:absolute after:inset-0 hover:no-underline dark:text-zinc-200"
+          className="line-clamp-4 break-words sm:line-clamp-2 text-sm text-zinc-800 after:absolute after:inset-0 hover:no-underline dark:text-zinc-200"
         >
           {listing.title}
         </a>
