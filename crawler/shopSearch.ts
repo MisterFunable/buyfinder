@@ -26,10 +26,13 @@ async function getQueries (figure: CrawlFigure, shop: Shop) {
   const keywords = await getSearches(terms, shop.searchTerms.filter(term => term !== 'jan'), figure, shop)
   const unique = [...new Set(keywords.map(search => search.replaceAll(/[\u0300-\u036f]/g, '')).filter(Boolean))]
 
+  // Shops that want every word in the title find nothing with the maker or a long series name
+  const short = shop.searchTerms.includes('classification') && terms.classification && terms.char ? `${terms.classification} ${terms.char}`.replaceAll(/(_|[^\w\p{L}\u3099\u309A])+/gu, ' ').trim() : ''
+
   // A figure that was added by hand may only have a name
   if (!unique.length && !jans.length) unique.push(figure.name)
 
-  return { terms, queries: [...jans, ...unique.slice(0, MAX_KEYWORD_SEARCHES)] }
+  return { terms, queries: [...new Set([...jans, ...unique.slice(0, MAX_KEYWORD_SEARCHES), ...(short ? [short] : [])])] }
 }
 
 export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: Record<string, number> | null): Promise<ParsedListing[]> {

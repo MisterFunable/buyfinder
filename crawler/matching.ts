@@ -294,8 +294,10 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
       if (/<meta\s+http-equiv=["']?refresh/i.test(data) && !cheerio.load(data)(shop.resultsSelector).length) throw new Error('it sent a waiting page for browsers instead of results')
 
       const pageContents = [data]
-      const resultLimit = (shop.limitNonJANResults && !barcodeRegex.test(search)) || !shop.limitNonJANResults ? shop.resultLimit : undefined
-
+      // The limit keeps noise out of barcode results, whose titles aren't checked. Other results are
+      // checked one by one, and the right one may be further down the page.
+      const isUnchecked = searchIsJan && !shop.checkTitleIfJan
+      const resultLimit = isUnchecked && !shop.limitNonJANResults ? shop.resultLimit : undefined
       searchResults = pageContents.flatMap(pageContent => (getResults(pageContent, shop, options.url || '', figure) || []).slice(0, resultLimit))
     } else {
       const parsedData: { [key: string]: any } | any[] = (typeof data === 'string' ? JSON.parse(data) : data)
@@ -1105,6 +1107,10 @@ function isOtherVersion (title: string, figure: Figure) {
   return marked.length > 0 && !marked.some(version => version.replace(VERSION_MARK, ' ').split(/\s+/).filter(Boolean).every(word => cleanTitle.includes(cleanString(word))))
 }
 
+// A "1/7 Scale Figure" of the same character is another product
+const LINES_WITHOUT_SCALE = /nendoroid|ネンドロイド|popupparade|lookup/
+const SCALE = /(?<![\d/／])1[/／]\d{1,2}(?![\d/／])/
+
 export async function checkTitle (title: string, figure: Figure, shop: Shop, references: string[] = []) {
   const lowerCaseTitle = cleanString(title)
 
@@ -1165,6 +1171,7 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
   }
 
   if (isOtherVersion(title, figure)) return false
+  if (LINES_WITHOUT_SCALE.test(cleanString(figure.classification || '')) && !figure.scale?.includes('/') && SCALE.test(title)) return false
 
   const studioName = (/\w+\sstudios?/i.exec(title) || [])[0]
 

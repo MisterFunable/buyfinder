@@ -79,6 +79,12 @@ describe('checkTitle', () => {
   const urara = byHand({ char: 'Haru Urara', origin: 'Uma Musume Pretty Derby' })
   const frieren = byHand({ char: 'Frieren', origin: "Frieren: Beyond Journey's End" })
 
+  it('tells a Nendoroid from a scale figure', async () => {
+    expect(await checkTitle('Frieren (vs Aura) 1/7 Scale Figure', frieren, shops.kappahobby)).toBe(false)
+    expect(await checkTitle('Good Smile Company Nendoroid Frieren', frieren, shops.kappahobby)).toBe(true)
+    expect(await checkTitle('Frieren 1/7 Scale Figure', { ...frieren, classification: undefined }, shops.kappahobby)).toBe(true)
+  })
+
   it('accepts "action figure" when the category is unknown', async () => {
     expect(await checkTitle('Umamusume: Pretty Derby Nendoroid Action Figure Haru Urara 10 cm Good Smile', urara, shops.ixudeviance)).toBe(true)
   })
@@ -165,6 +171,12 @@ describe('searchShop', () => {
 
       requests.push(query)
 
+      if (query.endsWith('Frieren') || query.endsWith('Fern')) {
+        const names = query.endsWith('Frieren') ? ['Himmel', 'Stark', 'Fern', 'Heiter', 'Frieren'] : query === 'Nendoroid Fern' ? ['Fern'] : []
+
+        return res.end(`<main class="main-content"><div class="search-page"><div class="products-grid">${names.map(name => card(`Nendoroid ${name}`, `/products/${name}`, '$53.88')).join('')}</div></div></main>`)
+      }
+
       if (url.pathname === '/blocked') return res.writeHead(403).end()
 
       if (url.pathname === '/akiba/search') {
@@ -242,6 +254,19 @@ describe('searchShop', () => {
     expect(results).toHaveLength(1)
     expect(results[0]).toMatchObject({ title: 'Nendoroid Hatsune Miku 3.0', price: 49.99, currency: 'USD', isAccurate: true })
     expect(results[0].url).toMatch(/\/products\/miku$/)
+  })
+
+  it('finds the right item further down the page', async () => {
+    const frieren = { ...figure, name: 'Nendoroid Frieren', char: 'Frieren', chars: undefined, origin: undefined, title: undefined, version: undefined, releases: [] }
+
+    expect(await searchShop(frieren, 'kappahobby', null)).toMatchObject([{ title: 'Nendoroid Frieren' }])
+  })
+
+  it('tries a shorter search when the long one finds nothing', async () => {
+    const fern = { ...figure, name: 'Nendoroid Fern', char: 'Fern', chars: undefined, origin: 'Sousou no Frieren', title: undefined, version: undefined, releases: [] }
+
+    expect(await searchShop(fern, 'kappahobby', null)).toMatchObject([{ title: 'Nendoroid Fern' }])
+    expect(requests.at(-1)).toBe('Nendoroid Fern')
   })
 
   it('never returns a result that was marked wrong', async () => {
