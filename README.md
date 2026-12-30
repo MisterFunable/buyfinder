@@ -72,7 +72,7 @@ When a shop changes its pages, its search fails or finds nothing. Update its sel
 
 3. In the Convex dashboard, set usage limits on the deployment, so that it switches itself off before it costs too much.
 
-4. In the repository's settings, choose "GitHub Actions" as the source under Pages, and add the variables `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` under Secrets and variables, Actions, Variables. Neither is a secret. Every push to `master` then publishes the site. Fill in the custom domain on the same Pages screen before you create its DNS record.
+4. In `.github/workflows/pages.yml`, fill in your own repository, Convex address and client id. None of them is a secret. In the repository's settings, choose "GitHub Actions" as the source under Pages. Every push to `master` then publishes the site. Fill in the custom domain on the same Pages screen before you create its DNS record.
 
 5. On the computer that does the remaining searches, put the production `NEXT_PUBLIC_CONVEX_URL` and `CRAWLER_SECRET` in `.env.local` and run `npm run crawler`.
 
