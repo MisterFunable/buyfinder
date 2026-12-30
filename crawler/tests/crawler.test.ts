@@ -325,6 +325,11 @@ describe('lowestPerDay', () => {
     ])).toEqual([{ x: '2026-12-01', y: 6687 }, { x: '2026-12-02', y: 6687 }])
   })
 
+  it('fills in days on which only the other condition has a new price', () => {
+    expect(lowestPerDay([{ listingId: 'used', at: day(2), until: null, value: 8425 }], ['2026-12-01', '2026-12-02', '2026-12-03']))
+      .toEqual([{ x: '2026-12-02', y: 8425 }, { x: '2026-12-03', y: 8425 }])
+  })
+
   it('drops listings that are no longer for sale', () => {
     expect(lowestPerDay([
       { listingId: 'cheap', at: day(1), until: day(1, 15), value: 6687 },

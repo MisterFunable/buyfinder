@@ -6,7 +6,7 @@ import 'chartjs-adapter-moment'
 import { api } from "../../convex/_generated/api"
 import type { Figure } from "../../types/Figure"
 import { useCurrency } from "../../store/CurrencyContext"
-import lowestPerDay from "../../lib/lowestPerDay"
+import lowestPerDay, { dayOf } from "../../lib/lowestPerDay"
 import formatPrice from "../../lib/formatPrice"
 
 const COLORS = { new: 'rgb(2, 132, 199)', used: 'rgb(202, 138, 4)' }
@@ -34,7 +34,11 @@ export default function PriceHistory ({ figure }: { figure: Figure }) {
   const isDark = useIsDark()
 
   // The lowest price of each day
-  const datasets = useMemo(() => (['new', 'used'] as const).map(condition => {
+  const datasets = useMemo(() => {
+    // Both lines get the same days
+    const allDays = [...new Set((prices || []).map(price => dayOf(price.at)))].sort()
+
+    return (['new', 'used'] as const).map(condition => {
     const points = (prices || []).flatMap(({ listingId, at, until, ...price }) => {
       const value = price.condition === condition ? convert(price.price, price.currency) : null
 
@@ -43,14 +47,16 @@ export default function PriceHistory ({ figure }: { figure: Figure }) {
 
     return {
       label: LABELS[condition],
-      data: lowestPerDay(points),
+      data: lowestPerDay(points, allDays),
       borderColor: COLORS[condition],
       backgroundColor: COLORS[condition],
       borderWidth: 2,
       pointRadius: 3,
       tension: .2
     }
-  }).filter(dataset => dataset.data.length), [prices, convert])
+  }).filter(dataset => dataset.data.length)
+  }, [prices, convert])
+  const values = datasets.flatMap(dataset => dataset.data.map(({ y }) => y))
 
   const days = new Set(datasets.flatMap(dataset => dataset.data.map(({ x }) => x))).size
   const text = isDark ? 'rgb(161, 161, 170)' : 'rgb(82, 82, 91)'
@@ -78,7 +84,7 @@ export default function PriceHistory ({ figure }: { figure: Figure }) {
                 },
                 scales: {
                   x: { type: 'time', time: { unit: 'day', tooltipFormat: 'll' }, grid: { display: false }, ticks: { color: text, font, maxTicksLimit: 5, maxRotation: 0 } },
-                  y: { grid: { color: grid, drawBorder: false }, ticks: { color: text, font, maxTicksLimit: 5, callback: value => formatPrice(Number(value), currency) } }
+                  y: { suggestedMin: Math.min(...values) * .95, suggestedMax: Math.max(...values) * 1.05, grid: { color: grid, drawBorder: false }, ticks: { color: text, font, maxTicksLimit: 5, callback: value => formatPrice(Number(value), currency) } }
                 }
               }}
             />
