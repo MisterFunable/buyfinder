@@ -70,7 +70,7 @@ export default function Home () {
           </div>
           {
             latest && !latest.page.length ? (
-              <p className="card px-4 py-10 text-center">No figures yet. Paste a barcode in the search bar, or <Link className="underline" href="/add">add the first one by hand</Link>.</p>
+              <p className="card px-4 py-10 text-center">No figures yet. <Link className="underline" href="/add">Add the first one</Link>.</p>
             ) : (
               <div className={FIGURE_GRID}>
                 {latest ? latest.page.map(figure => <FigureTile key={figure._id} figure={figure} />) : <FigureTileSkeletons count={5} />}

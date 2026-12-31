@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery } from "convex/react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
@@ -179,6 +180,14 @@ export default function Listings ({ figure, mayHide }: { figure: Figure, mayHide
         waiting.length > 0 && (
           <p className="card px-4 py-3">
             <strong>{countShops(waiting.length)} will be checked a bit later:</strong> {waiting.map(result => shops[result.shop].name).join(', ')}. It happens by itself, so you can close this page and come back.
+          </p>
+        )
+      }
+
+      {
+        !results.some(result => result.total || result.isSearching) && empty.length > 0 && (
+          <p className="card px-4 py-3">
+            <strong>No shop has it right now.</strong> Try again another day.{mayHide && <> If you expected prices, check its character and product line under <Link className="underline" href={`/edit?id=${figure._id}`}>Edit</Link>.</>}
           </p>
         )
       }

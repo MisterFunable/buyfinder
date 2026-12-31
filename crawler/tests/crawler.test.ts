@@ -5,6 +5,7 @@ import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import lowestPerDay from '../../lib/lowestPerDay'
+import lineFromName from '../../lib/lineFromName'
 import figureFormArgs, { figureFormValues } from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
 import getResults, { checkTitle, parseAPIResults } from '../matching'
@@ -52,6 +53,15 @@ describe('parseListings', () => {
     const unreleased = { ...figure, releases: [{ date: '12/2099', jan: JAN }] }
 
     expect(parseListings(unreleased, shops.kappahobby, [listing({ condition: 'used' })], null)).toEqual([])
+  })
+})
+
+describe('lineFromName', () => {
+  it('finds the product line that a name mentions', () => {
+    expect(lineFromName('figma Frieren DX Edition')).toBe('figma')
+    expect(lineFromName('Hatsune Miku Pop Up Parade')).toBe('Pop Up Parade')
+    expect(lineFromName('Nendoroid Doll Emilia')).toBe('Nendoroid Doll')
+    expect(lineFromName('Rem 1/7 Scale Figure')).toBeUndefined()
   })
 })
 

@@ -5,7 +5,7 @@ import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
+import { faMagnifyingGlass, faPlus } from '@fortawesome/free-solid-svg-icons'
 import LoadingSpinner from '../_utils/LoadingSpinner'
 import FigureImage from '../_utils/FigureImage'
 import PriceDisplay from '../_utils/Price'
@@ -37,6 +37,7 @@ export default function Search () {
   const importJob = useQuery(api.figures.importStatus, jobId ? { jobId } : 'skip')
   const searchIsLoading = !!query && (searchedText !== query || results === undefined)
   const isLoading = !!jobId
+  const isOpen = showResults && !lookup && !!query.trim()
 
   function goToFigure (figureId: string) {
     setJobId(null)
@@ -54,9 +55,18 @@ export default function Search () {
     router.push(jan ? `/add?jan=${jan}` : '/add')
   }
 
+  const addLink = `/add?name=${encodeURIComponent(query.trim())}`
+
+  function addNamed () {
+    setQuery('')
+    router.push(addLink)
+  }
+
   function onKeyDown (e: React.KeyboardEvent) {
     if (e.key === 'Escape') return setShowResults(false)
-    if (searchIsLoading || !results?.length) return
+    if (searchIsLoading) return
+    if (e.key === 'Enter' && results && !results.length && isOpen) return addNamed()
+    if (!results?.length) return
 
     if (e.key === 'Enter') goToFigure((results[active] || results[0])._id)
 
@@ -80,7 +90,7 @@ export default function Search () {
         if (figureId) goToFigure(figureId)
         else if (needsSignIn) checkSignedIn()
         else if (jobId) setJobId(jobId)
-        else addByHand('That figure isn\'t here yet. Add it by hand, and then search the shops.', 'info')
+        else addByHand('That figure isn\'t here yet. Add it to see its prices.', 'info')
       })
       .catch(error => updateToast(errorText(error, 'Couldn\'t look that figure up.'), 'error'))
     // Again after signing in, for a figure that needed it
@@ -98,8 +108,6 @@ export default function Search () {
     if (clickTarget) setShowResults(!!clickTarget.closest('#SearchComponent'))
   }, [clickTarget])
 
-  const isOpen = showResults && !lookup && !!query
-
   return (
     <div id="SearchComponent" className="relative w-full">
       <FontAwesomeIcon icon={faMagnifyingGlass} className={`pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-zinc-500 dark:text-zinc-400 ${isHomePage ? 'left-5 text-lg' : 'left-3 text-sm'}`} />
@@ -113,7 +121,7 @@ export default function Search () {
         aria-controls="SearchResults"
         aria-activedescendant={isOpen && results?.[active] ? `SearchResult-${active}` : undefined}
         className={`w-full rounded-lg placeholder:text-zinc-500 dark:placeholder:text-zinc-400 ${isHomePage ? 'h-14 bg-white pl-12 pr-4 text-lg shadow-lg dark:bg-zinc-800' : 'h-10 bg-zinc-100 pl-9 pr-3 shadow-inner dark:bg-zinc-800'}`}
-        placeholder="Name, barcode or MFC link"
+        placeholder="Name or barcode of a figure"
         value={query}
         onKeyDown={onKeyDown}
         onFocus={() => setShowResults(true)}
@@ -155,11 +163,16 @@ export default function Search () {
                     ))
                   }
                 </ul>
-              ) : <p className="muted p-4 text-center">No results</p>
+              ) : <p className="muted p-4 text-center">Nobody has added that figure yet.</p>
             }
-            <p className="bg-slate-600 px-4 py-2.5 text-sm text-white">
-              Not seeing it? Paste its barcode (JAN) or MyFigureCollection link, or <Link className="text-white underline" href="/add">add it by hand</Link>.
-            </p>
+            {
+              !searchIsLoading && (
+                <Link className="block break-words bg-slate-600 px-4 py-2.5 text-white" href={addLink} onClick={() => setQuery('')}>
+                  <FontAwesomeIcon icon={faPlus} className="mr-2 text-sm" />
+                  {results?.length ? 'Not here? Add' : 'Add'} <strong>{query.trim()}</strong> and search the shops
+                </Link>
+              )
+            }
           </div>
         )
       }
