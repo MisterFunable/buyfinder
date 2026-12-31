@@ -1,4 +1,5 @@
 import Head from 'next/head'
+import Link from 'next/link'
 import ShopFlag, { countryName } from '../components/_utils/ShopFlag'
 import { shops } from '../data/shopsClient'
 
@@ -26,7 +27,8 @@ export default function About () {
             Prices come straight from the shops. They may leave out shipping, fees and taxes, and a result can be the wrong item. Check the shop&apos;s page before you buy.
           </p>
         </div>
-        <h2 className="mb-3 mt-10 text-xl font-bold">Shops</h2>
+        <h2 className="mb-1 mt-10 text-xl font-bold">Shops we search</h2>
+        <p className="muted mb-3">More places to buy are in the <Link className="underline" href="/stores">store index</Link>.</p>
         <ul className="card divide-y divide-zinc-200 dark:divide-zinc-700">
           {
             Object.values(shops).map((info, i) => (

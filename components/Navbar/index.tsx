@@ -1,4 +1,4 @@
-import { faCog, faMagnifyingGlass, faPlus } from '@fortawesome/free-solid-svg-icons'
+import { faCog, faMagnifyingGlass, faPlus, faStore } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -8,7 +8,7 @@ import Search from './Search'
 import { useClick } from '../../store/ClickContext'
 import { useAuth } from '../../store/AuthContext'
 
-const ITEM = 'flex items-center justify-center h-full px-3 text-black dark:text-white transition-colors hover:no-underline hover:bg-slate-200 hover:dark:bg-gray-600'
+const ITEM = 'flex items-center justify-center h-full px-1.5 text-black dark:text-white transition-colors hover:no-underline hover:bg-slate-200 hover:dark:bg-gray-600 sm:px-3'
 const OPEN = 'shadow-inner bg-zinc-50 dark:bg-zinc-800'
 
 export default function Navbar () {
@@ -31,10 +31,14 @@ export default function Navbar () {
   return (
     <nav id="Navbar" className="fixed z-20 w-full bg-white shadow-md dark:bg-zinc-700" onKeyDown={(e) => { if (e.key === 'Escape') setCurrDropdown(null) }}>
       <div className="page flex h-14 items-center">
-        <Link title="Home page" className="mr-3 flex h-full items-center text-xl text-black hover:no-underline dark:text-white" href="/">
+        <Link title="Home page" className="mr-1 flex h-full items-center text-xl text-black hover:no-underline dark:text-white sm:mr-3" href="/">
           <span>buy<span className="font-bold">finder</span></span>
         </Link>
         <Link className={linkClass('/figures')} aria-current={router.pathname === '/figures' ? 'page' : undefined} href="/figures">Browse</Link>
+        <Link className={linkClass('/stores')} aria-current={router.pathname === '/stores' ? 'page' : undefined} href="/stores" title="Where to buy figures">
+          <FontAwesomeIcon icon={faStore} className="sm:hidden" />
+          <span className="sr-only sm:not-sr-only">Stores</span>
+        </Link>
         {
           isHomePage ? <div className="flex-1" /> : (
             <>
