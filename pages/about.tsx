@@ -18,7 +18,7 @@ export default function About () {
           <p>
             Anyone can browse. Searching the shops and adding figures needs a Google account, with a daily limit per person and for the whole site, so that the shops aren&apos;t flooded.
           </p>
-          <p>Shops are checked right away. If one blocks that, or the day&apos;s limit is used up, the search waits for a slower crawler and can take hours.</p>
+          <p>Shops are checked right away. If one is busy, or the day&apos;s limit is used up, we check it again later by ourselves.</p>
           <p>
             When you sign in, we keep your first name and your Google account&apos;s id number, not your email address. To stop abuse, we also count requests by a scrambled form of your internet address, and delete those counts after about a day.
           </p>

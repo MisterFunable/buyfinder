@@ -76,8 +76,8 @@ export default function Listings ({ figure, mayHide }: { figure: Figure, mayHide
 
   const canRefresh = (job: Parameters<typeof canCheckAgain>[0]) => canCheckAgain(job, !!user?.isAdmin)
   const newShops = enabledShops.filter(shop => !results.some(result => result.shop === shop))
-  // Waiting for the owner's computer, which may be off
-  const waiting = results.filter(result => result.status === 'queued' && !result.inCloud && !crawlerIsOn)
+  // For a busy shop, for tomorrow's checks, or in a copy of your own for a crawler that is off
+  const waiting = results.filter(result => result.status === 'queued' && (result.retryAt || (!result.inCloud && !crawlerIsOn)))
   const searching = results.filter(result => result.isSearching && !waiting.includes(result))
   const asked = results.length - waiting.length
   const refreshable = results.filter(canRefresh).map(result => result.shop)
@@ -178,7 +178,7 @@ export default function Listings ({ figure, mayHide }: { figure: Figure, mayHide
       {
         waiting.length > 0 && (
           <p className="card px-4 py-3">
-            <strong>{countShops(waiting.length)} will be checked later:</strong> {waiting.map(result => shops[result.shop].name).join(', ')}. You can close this page and come back.
+            <strong>{countShops(waiting.length)} will be checked a bit later:</strong> {waiting.map(result => shops[result.shop].name).join(', ')}. It happens by itself, so you can close this page and come back.
           </p>
         )
       }

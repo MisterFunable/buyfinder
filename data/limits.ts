@@ -19,15 +19,21 @@ export const SIGN_INS_PER_HOUR = 20
 // The whole site together. This is also what the shops see at most.
 export const DAILY_PER_SITE = { shopChecks: 600, imports: 100, figures: 100 }
 
-// Shop checks a day that run in the cloud, which costs a little each time. The rest wait for the
-// crawler on the owner's computer. Change it without a new release, 0 to switch the cloud off:
+// Shop checks a day that run in the cloud, which costs a little each time. The rest run by themselves
+// once the count starts again. Change it without a new release:
 // npx convex env set CLOUD_CHECKS_PER_DAY 100 --prod
 export const CLOUD_CHECKS_PER_DAY = 200
 
-// How long the cloud may take before a check is given to the owner's computer
+// How long a check may take before it counts as failed
 export const CLOUD_TIMEOUT = MINUTE * 10
 
-// Searches that may wait at once for the owner's computer, for when it's off for days
+// When a busy shop is asked again. After the last time, the check fails.
+export const RETRY_AFTER = [MINUTE * 5, HOUR, HOUR * 6]
+
+// Between checks that waited for the next day, so that they don't all reach the shops at once
+export const SPACING = 1000 * 5
+
+// Searches that may wait at once
 export const MAX_QUEUE = 300
 
 export const MAX_PAGE = 50

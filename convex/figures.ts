@@ -7,6 +7,7 @@ import { mfcLinkRegex } from '../mixins/mfcLinkRegex'
 import type { FigureInfos, Release } from '../crawler/types'
 import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, MAX_QUEUE } from '../data/limits'
 import { isKnownImageHost } from '../data/imageHosts'
+import { cloudChecksPerDay } from './lib/cloud'
 import { Actor, addressKey, canEdit, getActor, personKey, requireActor, session, spend } from './lib/access'
 
 export function mfcIdFromLink (link?: string) {
@@ -132,6 +133,8 @@ export const find = mutation({
     const actor = await getActor(ctx, args.session)
 
     if (!actor) return { figureId: null, jobId: null, needsSignIn: true }
+    // Only the crawler of a copy on your own computer can import. Elsewhere, people add it by hand.
+    if (await cloudChecksPerDay(ctx) > 0) return { figureId: null, jobId: null, needsSignIn: false }
 
     const previous = await ctx.db.query('jobs').withIndex('by_input', q => q.eq('input', input)).first()
 

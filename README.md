@@ -2,7 +2,7 @@
 
 Compares prices of anime figures across shops. This is a rework of [Alheak/buyfinder](https://github.com/Alheak/buyfinder). It runs on [Convex](https://convex.dev) instead of MongoDB, Redis and ElasticSearch, and the site itself is plain files that any static host can serve.
 
-Nothing is crawled on a schedule. A shop is only visited when someone who signed in presses Search or Refresh on a figure. The first checks of the day run in the cloud. When the daily cap is used up, and for shops that often block the cloud, the check waits for the crawler on the owner's computer.
+Nothing is crawled on a schedule. A shop is only visited when someone who signed in presses Search or Refresh on a figure. The checks run in the cloud, for anyone who is signed in. If a shop is busy, it's asked again after a while, up to three times. When the daily cap is used up, the rest runs by itself the next day. A copy on your own computer uses the crawler instead.
 
 ## Set it up
 
@@ -50,7 +50,7 @@ On 2026-12-29 MyFigureCollection refused the import (HTTP 403), so expect to add
 
 The enabled shops are in `data/enabledShops.ts`. They were picked because their settings need no browser or proxy. `data/shops.ts` still has the settings of all the original shops, but many of the others block bots or need a browser, which this crawler doesn't have.
 
-Hobby Genki and Figuya are switched off, because they refuse the crawler even on a home connection. On 2026-12-29 Kappa Hobby, Akiba Hobby and Achoon-ya had no match for the test figures.
+Hobby Genki and Figuya are switched off, because they refuse our requests. On 2026-12-29 Kappa Hobby, Akiba Hobby and Achoon-ya had no match for the test figures.
 
 When a shop changes its pages, its search fails or finds nothing. Update its selectors in `data/shops.ts`.
 
@@ -74,9 +74,7 @@ When a shop changes its pages, its search fails or finds nothing. Update its sel
 
 4. In `.github/workflows/pages.yml`, fill in your own repository, Convex address and client id. None of them is a secret. In the repository's settings, choose "GitHub Actions" as the source under Pages. Every push to `master` then publishes the site. Fill in the custom domain on the same Pages screen before you create its DNS record.
 
-5. On the computer that does the remaining searches, put the production `NEXT_PUBLIC_CONVEX_URL` and `CRAWLER_SECRET` in `.env.production.local` and run `npm run crawler:live`.
-
-Run `npx convex deploy` again whenever something in `convex`, `crawler` or `data` changes, and update the crawler's computer at the same time.
+Run `npx convex deploy` again whenever something in `convex`, `crawler` or `data` changes.
 
 ## Accounts and limits
 

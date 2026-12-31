@@ -101,7 +101,7 @@ export default function ShopResults ({ shop, listings, lowest, isAccurate, isNsf
             )
           }
         </div>
-        {!!error && <p className="break-words text-sm text-red-700 dark:text-red-400">The last check failed, so this may be old. {error}</p>}
+        {!!error && <p className="break-words text-sm text-red-700 dark:text-red-400">We couldn&apos;t check this shop again, so these prices may be old.</p>}
         <ShopWarnings shop={shop} isAccurate={isAccurate} isNsfw={isNsfw} />
       </div>
       <div className="flex flex-col justify-center overflow-hidden rounded-b-lg md:rounded-r-lg md:rounded-bl-none">

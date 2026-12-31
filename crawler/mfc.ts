@@ -138,7 +138,7 @@ async function load (page: Page, url: string, selector: string) {
     throw new Error('Couldn\'t reach MyFigureCollection. Add the figure by hand instead.')
   })
 
-  if (response && response.status() >= 400) throw new Error(`MyFigureCollection answered with HTTP ${response.status()}. Add the figure by hand instead.`)
+  if (response && response.status() >= 400) throw new Error('MyFigureCollection isn\'t available at the moment. Add the figure by hand instead.')
 
   await page.waitForSelector(selector, { timeout: 15_000 })
 }

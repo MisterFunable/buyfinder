@@ -3,18 +3,18 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { api, internal } from '../_generated/api'
 import type { Id } from '../_generated/dataModel'
 import schema from '../schema'
-import { ENABLED_SHOPS, HARD_SHOPS } from '../../data/enabledShops'
+import { ENABLED_SHOPS } from '../../data/enabledShops'
 import { isKnownImageHost } from '../../data/imageHosts'
-import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, ONE_DAY, RECHECK, SIGN_INS_PER_HOUR } from '../../data/limits'
+import { BUSY, ShopError, UNAVAILABLE } from '../../crawler/shopError'
+import { CLOUD_TIMEOUT, DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, ONE_DAY, RECHECK, RETRY_AFTER, SPACING, SIGN_INS_PER_HOUR } from '../../data/limits'
 import { verifyGoogleToken } from '../lib/googleToken'
 
 const search = vi.hoisted(() => vi.fn())
 
 vi.mock('../../crawler/shopSearch', () => ({ searchShop: search }))
-// No enabled shop is hard at the moment, but the rule for them has to keep working
+// A fixed list, so that switching a shop on or off doesn't change the sums below
 vi.mock('../../data/enabledShops', () => ({
-  ENABLED_SHOPS: ['solarisjapan', 'hobbygenki', 'ixudeviance', 'akibahobby', 'plazajapan', 'figuya', 'achoonya', 'kappahobby', 'goodsmileshop', 'goodsmileshopeu'],
-  HARD_SHOPS: ['hobbygenki', 'figuya']
+  ENABLED_SHOPS: ['solarisjapan', 'hobbygenki', 'ixudeviance', 'akibahobby', 'plazajapan', 'figuya', 'achoonya', 'kappahobby', 'goodsmileshop', 'goodsmileshopeu']
 }))
 
 // convex-test loads the functions through these
@@ -29,7 +29,6 @@ const modules = {
 }
 const CLIENT_ID = '1234.apps.googleusercontent.com'
 const SECRET = 'crawler-secret'
-const EASY = ENABLED_SHOPS.length - HARD_SHOPS.length
 
 type Backend = ReturnType<typeof convexTest>
 
@@ -281,11 +280,22 @@ describe('search limits', () => {
   })
 })
 
-describe('cloud and owner\'s computer', () => {
+describe('checks in the cloud', () => {
   const listing = { title: 'Miku', price: 5000, currency: 'JPY', url: 'https://shop/1', condition: 'new' as const, isDomesticShippingOnly: false }
+  const ALL = ENABLED_SHOPS.length
 
-  it('checks easy shops in the cloud and leaves hard ones for the computer', async () => {
+  // Lets that much time pass, and whatever was planned for it
+  async function wait (time: number) {
+    vi.advanceTimersByTime(time)
+    await t.finishInProgressScheduledFunctions()
+  }
+
+  beforeEach(() => {
     vi.stubEnv('CLOUD_CHECKS_PER_DAY', '100')
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+
+  it('do every shop for anyone who is signed in', async () => {
     search.mockResolvedValue([listing])
 
     const a = await signIn('a')
@@ -294,57 +304,86 @@ describe('cloud and owner\'s computer', () => {
     await ask(a, figureId)
     await runCloud()
 
-    const all = await jobs()
-
-    expect(all.filter(job => job.status === 'done')).toHaveLength(EASY)
-    expect(all.filter(job => job.status === 'queued').map(job => job.shop).sort()).toEqual([...HARD_SHOPS].sort())
-    expect(search).toHaveBeenCalledTimes(EASY)
-    expect((await t.query(api.listings.forFigure, { figureId })).listings).toHaveLength(EASY)
-    expect(await t.query(api.status.isWaitingForCrawler, {})).toBe(true)
-    expect(await t.mutation(api.crawler.claim, { secret: SECRET })).toMatchObject({ type: 'shop' })
+    expect((await jobs()).every(job => job.status === 'done')).toBe(true)
+    expect(search).toHaveBeenCalledTimes(ALL)
+    expect((await t.query(api.listings.forFigure, { figureId })).listings).toHaveLength(ALL)
+    expect(await t.query(api.status.isWaitingForCrawler, {})).toBe(false)
   })
 
-  it('gives the rest to the computer once the cap is reached, for everyone', async () => {
-    vi.stubEnv('CLOUD_CHECKS_PER_DAY', String(EASY + 3))
+  it('go on the next day once the cap is reached, and count for that day', async () => {
+    vi.stubEnv('CLOUD_CHECKS_PER_DAY', String(ALL + 3))
 
     const [a, b] = [await signIn('a'), await signIn('b')]
 
     await ask(a, await addFigure(a))
     await ask(b, await addFigure(b))
     await runCloud()
-    expect(search).toHaveBeenCalledTimes(EASY + 3)
-    expect((await jobs()).filter(job => job.status === 'queued' && !job.inCloud)).toHaveLength(HARD_SHOPS.length * 2 + EASY - 3)
+    expect(search).toHaveBeenCalledTimes(ALL + 3)
+    expect((await jobs()).filter(job => job.status === 'queued' && job.inCloud && job.retryAt! > Date.now())).toHaveLength(ALL - 3)
+
+    await wait(ONE_DAY + SPACING * ALL * 3)
+    expect(search).toHaveBeenCalledTimes(ALL * 2)
+    expect((await jobs()).every(job => job.status === 'done')).toBe(true)
+    expect(await t.run(async ctx => (await ctx.db.query('counters').collect()).find(row => row.key === 'cloud')?.count)).toBe(ALL - 3)
   })
 
-  it('gives a shop that blocks the cloud to the computer', async () => {
-    vi.stubEnv('CLOUD_CHECKS_PER_DAY', '100')
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    search.mockRejectedValue(new Error('answered with HTTP 403'))
+  it('ask a busy shop again later, and give up in the end', async () => {
+    search.mockRejectedValue(new ShopError(BUSY, 'HTTP 429', true))
 
     const a = await signIn('a')
+    const figureId = await addFigure(a)
 
-    await ask(a, await addFigure(a), ['plazajapan'])
+    await ask(a, figureId, ['plazajapan'])
     await runCloud()
-    expect(await jobs()).toMatchObject([{ status: 'queued', shop: 'plazajapan' }])
-    expect((await jobs())[0].inCloud).toBeUndefined()
+
+    for (const [index, delay] of RETRY_AFTER.entries()) {
+      expect(search).toHaveBeenCalledTimes(index + 1)
+      expect(await jobs()).toMatchObject([{ status: 'queued', inCloud: true, retryAt: expect.any(Number) }])
+      expect(await ask(a, figureId, ['plazajapan'])).toBe(0)
+      await wait(delay + 1)
+    }
+
+    expect(search).toHaveBeenCalledTimes(RETRY_AFTER.length + 1)
+    expect(await jobs()).toMatchObject([{ status: 'failed', error: BUSY }])
   })
 
-  it('takes back a check the cloud never finished, and ignores its late answer', async () => {
-    vi.stubEnv('CLOUD_CHECKS_PER_DAY', '100')
+  it('don\'t ask a shop again that refuses, and don\'t tell visitors the technical reason', async () => {
+    const a = await signIn('a')
 
+    for (const [error, name] of [[new ShopError(UNAVAILABLE, 'HTTP 403'), 'x'], [new TypeError('x is undefined'), 'y']] as const) {
+      search.mockReset().mockRejectedValue(error)
+
+      const figureId = await addFigure(a, name)
+
+      await ask(a, figureId, ['plazajapan'])
+      await runCloud()
+      await wait(ONE_DAY)
+      expect(search).toHaveBeenCalledTimes(1)
+      expect((await t.query(api.listings.forFigure, { figureId })).shops).toMatchObject([{ status: 'failed', error: UNAVAILABLE }])
+    }
+  })
+
+  it('plan a check again that never finished, and ignore its late answer', async () => {
     const a = await signIn('a')
 
     await ask(a, await addFigure(a), ['plazajapan'])
 
-    const [job] = await jobs()
+    const [{ _id: jobId, run }] = await jobs()
 
-    await t.mutation(internal.crawler.startCloudJob, { jobId: job._id })
-    await t.mutation(internal.crawler.giveToOwner, { jobIds: [job._id], requestedAt: job.requestedAt - 1 })
-    expect((await jobs())[0]).toMatchObject({ status: 'running', inCloud: true })
-    await t.mutation(internal.crawler.giveToOwner, { jobIds: [job._id], requestedAt: job.requestedAt })
-    await t.mutation(internal.crawler.finishCloudJob, { jobId: job._id, listings: [listing] })
-    expect((await jobs())[0].status).toBe('queued')
+    await t.mutation(internal.crawler.startCloudJob, { jobId, run: run! })
+    await t.mutation(internal.crawler.failCloudJob, { jobId, run: run! - 1, error: BUSY, mayRetry: true })
+    expect((await jobs())[0]).toMatchObject({ status: 'running', run })
+
+    vi.advanceTimersByTime(CLOUD_TIMEOUT - 1)
+    await t.mutation(internal.crawler.failCloudJob, { jobId, run: run!, error: BUSY, mayRetry: true })
+    await t.mutation(internal.crawler.finishCloudJob, { jobId, run: run!, listings: [listing] })
+    expect((await jobs())[0]).toMatchObject({ status: 'queued', run: run! + 1 })
     expect(await t.run(ctx => ctx.db.query('listings').collect())).toEqual([])
+  })
+
+  it('leave unknown barcodes to the add form', async () => {
+    expect(await t.mutation(api.figures.find, { session: await signIn('a'), input: '4580590123456' })).toEqual({ figureId: null, jobId: null, needsSignIn: false })
+    expect(await jobs()).toEqual([])
   })
 
   it('leaves everything to the computer in a local copy, which can be open', async () => {

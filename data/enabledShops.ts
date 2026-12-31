@@ -12,9 +12,4 @@ export const ENABLED_SHOPS = [
   'goodsmileshopeu'
 ]
 
-// These block simple requests, so they always go to the owner's computer and never use up the cloud's checks.
-// Any other shop goes there too when the cloud can't read it.
-export const HARD_SHOPS: string[] = []
-
-// Switched off: 'hobbygenki' and 'figuya' refused the owner's computer too (December 2026).
-// To try them again, add them to both lists above.
+// Switched off: 'hobbygenki' and 'figuya', which refuse requests like ours (December 2026).

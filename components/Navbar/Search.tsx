@@ -45,6 +45,15 @@ export default function Search () {
     router.push(`/figure?id=${figureId}`)
   }
 
+  function addByHand (message: string, type: 'info' | 'error') {
+    const jan = (query.match(barcodeRegex) || [])[0]
+
+    updateToast(message, type)
+    setJobId(null)
+    setQuery('')
+    router.push(jan ? `/add?jan=${jan}` : '/add')
+  }
+
   function onKeyDown (e: React.KeyboardEvent) {
     if (e.key === 'Escape') return setShowResults(false)
     if (searchIsLoading || !results?.length) return
@@ -70,7 +79,8 @@ export default function Search () {
       .then(({ figureId, jobId, needsSignIn }) => {
         if (figureId) goToFigure(figureId)
         else if (needsSignIn) checkSignedIn()
-        else setJobId(jobId)
+        else if (jobId) setJobId(jobId)
+        else addByHand('That figure isn\'t here yet. Add it by hand, and then search the shops.', 'info')
       })
       .catch(error => updateToast(errorText(error, 'Couldn\'t look that figure up.'), 'error'))
     // Again after signing in, for a figure that needed it
@@ -80,12 +90,7 @@ export default function Search () {
     if (importJob?.status === 'done' && importJob.figureId) goToFigure(importJob.figureId)
 
     if (importJob?.status === 'failed') {
-      const jan = (query.match(barcodeRegex) || [])[0]
-
-      updateToast(importJob.error || 'Couldn\'t import that figure.', 'error')
-      setJobId(null)
-      setQuery('')
-      router.push(jan ? `/add?jan=${jan}` : '/add')
+      addByHand(importJob.error || 'Couldn\'t import that figure.', 'error')
     }
   }, [importJob?.status])
 

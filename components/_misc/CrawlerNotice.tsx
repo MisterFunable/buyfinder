@@ -15,7 +15,7 @@ export default function CrawlerNotice () {
   return (
     <div className="page pt-4">
       <Notice type="warning" fullWidth>
-        Some searches are waiting for the crawler on your computer. Start it with <code>npm run {process.env.NODE_ENV === 'production' ? 'crawler:live' : 'crawler'}</code>.
+        Some searches are waiting for the crawler on your computer. Start it with <code>npm run crawler</code>.
       </Notice>
     </div>
   )

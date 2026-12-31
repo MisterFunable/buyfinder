@@ -8,6 +8,7 @@ import lowestPerDay from '../../lib/lowestPerDay'
 import figureFormArgs, { figureFormValues } from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
 import getResults, { checkTitle, parseAPIResults } from '../matching'
+import { UNAVAILABLE } from '../shopError'
 import { parseListings, searchShop } from '../shopSearch'
 import type { CrawlFigure, UnparsedListing } from '../types'
 
@@ -340,7 +341,7 @@ describe('searchShop', () => {
   })
 
   it('reports a waiting page instead of finding nothing', async () => {
-    await expect(searchShop(figure, 'figuya', null)).rejects.toThrow('waiting page')
+    await expect(searchShop(figure, 'figuya', null)).rejects.toMatchObject({ message: UNAVAILABLE, detail: expect.stringContaining('waiting page'), mayRetry: false })
   })
 
   it('leaves sold-out cards out', async () => {
@@ -362,7 +363,7 @@ describe('searchShop', () => {
   it('reports a shop that refuses the request', async () => {
     shops.plazajapan.apiURL = shops.plazajapan.apiURL!.replace('/plaza', '/blocked')
 
-    await expect(searchShop(figure, 'plazajapan', null)).rejects.toThrow('Plaza Japan answered with HTTP 403')
+    await expect(searchShop(figure, 'plazajapan', null)).rejects.toMatchObject({ message: UNAVAILABLE, detail: 'HTTP 403', mayRetry: false })
   })
 })
 

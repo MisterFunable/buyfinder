@@ -1,10 +1,10 @@
 import { ConvexError, v } from 'convex/values'
 import { mutation, query, MutationCtx } from './_generated/server'
-import { internal } from './_generated/api'
-import type { Doc, Id } from './_generated/dataModel'
-import { updatePriceData } from './crawler'
-import { ENABLED_SHOPS, HARD_SHOPS } from '../data/enabledShops'
-import { CLOUD_CHECKS_PER_DAY, CLOUD_TIMEOUT, DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_QUEUE, canCheckAgain } from '../data/limits'
+import type { Doc } from './_generated/dataModel'
+import { planCloudCheck, updatePriceData } from './crawler'
+import { cloudBudget, cloudChecksPerDay } from './lib/cloud'
+import { ENABLED_SHOPS } from '../data/enabledShops'
+import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_QUEUE, SPACING, canCheckAgain } from '../data/limits'
 import { addressKey, canEdit, personKey, requireActor, session, spend, used } from './lib/access'
 
 export const forFigure = query({
@@ -15,19 +15,10 @@ export const forFigure = query({
 
     return {
       listings: listings.filter(listing => listing.isActive && !listing.isWrong),
-      shops: jobs.flatMap(({ shop, status, error, requestedAt, lastSuccess, inCloud }) => shop ? [{ shop, status, error, requestedAt, lastSuccess, inCloud: !!inCloud }] : [])
+      shops: jobs.flatMap(({ shop, status, error, requestedAt, lastSuccess, inCloud, retryAt }) => shop ? [{ shop, status, error, requestedAt, lastSuccess, inCloud: !!inCloud, retryAt }] : [])
     }
   }
 })
-
-// A copy on your own computer has no cloud, so there the crawler does everything
-async function cloudChecksPerDay (ctx: MutationCtx) {
-  const setting = process.env.CLOUD_CHECKS_PER_DAY
-
-  if (setting) return Number(setting) || 0
-
-  return (await ctx.meta.getDeploymentMetadata()).region === null ? 0 : CLOUD_CHECKS_PER_DAY
-}
 
 // Queues one search per shop. Nothing is crawled unless this is called.
 export const requestSearch = mutation({
@@ -56,35 +47,23 @@ export const requestSearch = mutation({
       await spend(ctx, 'shopChecks:site', due.length, DAILY_PER_SITE.shopChecks, 'The site has used its shop checks for today. Come back tomorrow.')
     }
 
-    // Easy shops go to the cloud until its checks for the day are used up. The rest wait for the owner's computer.
-    const cloudLeft = Math.max(0, await cloudChecksPerDay(ctx) - await used(ctx, 'cloud'))
-    const inCloud = due.filter(({ shop }) => !HARD_SHOPS.includes(shop)).slice(0, cloudLeft)
+    const inCloud = await cloudChecksPerDay(ctx) > 0
+    const { left, resetsAt } = await cloudBudget(ctx)
+    const today = inCloud ? due.slice(0, left) : []
+    const later = due.slice(today.length)
+    // Its own row may still be among the waiting ones, which only makes the count a little stricter
+    const waiting = later.length ? (await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', inCloud || undefined).eq('status', 'queued')).take(MAX_QUEUE)).length : 0
 
-    if (inCloud.length) await spend(ctx, 'cloud', inCloud.length, Infinity, '')
+    if (waiting + later.length > MAX_QUEUE && !isAdmin) throw new ConvexError('Too many searches are waiting. Try again later.')
+    if (today.length) await spend(ctx, 'cloud', today.length, Infinity, '')
 
-    const waitingLonger = due.length - inCloud.length
-
-    if (waitingLonger && !isAdmin) {
-      const waiting = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', undefined).eq('status', 'queued')).take(MAX_QUEUE)
-
-      if (waiting.length + waitingLonger > MAX_QUEUE) throw new ConvexError('Too many searches are waiting. Try again later.')
-    }
-
-    const cloudJobs: Id<'jobs'>[] = []
-
-    for (const entry of due) {
-      const { shop, job } = entry
-      const data = { status: 'queued' as const, error: undefined, requestedAt: now, inCloud: inCloud.includes(entry) || undefined }
+    for (const [index, { shop, job }] of due.entries()) {
+      const data = { status: 'queued' as const, error: undefined, requestedAt: now, inCloud: undefined, retries: undefined, retryAt: undefined }
       const jobId = job?._id ?? await ctx.db.insert('jobs', { type: 'shop', figureId, shop, ...data })
 
       if (job) await ctx.db.patch(jobId, data)
-      if (!data.inCloud) continue
-
-      cloudJobs.push(jobId)
-      await ctx.scheduler.runAfter(0, internal.cloud.check, { jobId })
+      if (inCloud) await planCloudCheck(ctx, jobId, index < today.length ? undefined : resetsAt + (waiting + index - today.length) * SPACING)
     }
-
-    if (cloudJobs.length) await ctx.scheduler.runAfter(CLOUD_TIMEOUT, internal.crawler.giveToOwner, { jobIds: cloudJobs, requestedAt: now })
 
     return due.length
   }

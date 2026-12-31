@@ -8,6 +8,7 @@ import { SearchTerm, Shop, SearchLanguages } from '../types/Shops'
 import { jpRegex as globalJpRegex } from '../mixins/jpRegex'
 import { barcodeRegex } from '../mixins/barcodeRegex'
 import { aliases } from '../data/aliases'
+import { BUSY, ShopError, UNAVAILABLE } from './shopError'
 import { separate } from '../data/separate'
 import { COMMON_CATEGORIES } from '../data/commonCategories'
 import { COMMON_CLASSIFICATIONS } from '../data/commonClassifications'
@@ -23,7 +24,7 @@ type SearchParams = SearchParam | SearchParams[]
 const blockedUntil = new Map<string, number>()
 
 function assertNotRateLimited (shop: Shop) {
-  if ((blockedUntil.get(shop.url) || 0) > Date.now()) throw new Error(`${shop.name} asked us to slow down. Try again later.`)
+  if ((blockedUntil.get(shop.url) || 0) > Date.now()) throw new ShopError(BUSY, 'still waiting, as its Retry-After said', true)
 }
 
 function rememberRetryAfter (shop: Shop, error: any) {
@@ -37,11 +38,13 @@ function rememberRetryAfter (shop: Shop, error: any) {
 }
 
 function describeRequestError (shop: Shop, error: any) {
+  if (error instanceof ShopError) return error
+
   const status = error?.response?.status
+  // No answer at all, or one that says that it's temporary
+  const isTemporary = status ? status === 429 || status >= 500 : !!error?.isAxiosError
 
-  if (status) return new Error(`${shop.name} answered with HTTP ${status}`)
-
-  return new Error(`Couldn't read results from ${shop.name}: ${error?.message || error}`)
+  return new ShopError(isTemporary ? BUSY : UNAVAILABLE, status ? `HTTP ${status}` : error?.message || `${error}`, isTemporary)
 }
 
 function separateTerm (term: SearchTerm, termValue: string, figure: Omit<Figure, '_id'>) {
@@ -291,7 +294,7 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
     
     if (shop.responseType === 'html') {
       // Not a results page, so finding nothing in it would say nothing about the stock
-      if (/<meta\s+http-equiv=["']?refresh/i.test(data) && !cheerio.load(data)(shop.resultsSelector).length) throw new Error('it sent a waiting page for browsers instead of results')
+      if (/<meta\s+http-equiv=["']?refresh/i.test(data) && !cheerio.load(data)(shop.resultsSelector).length) throw new ShopError(UNAVAILABLE, 'sent a waiting page instead of results')
 
       const pageContents = [data]
       // The limit keeps noise out of barcode results, whose titles aren't checked. Other results are
@@ -334,7 +337,7 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
   const results = []
 
   // The shop may well have it, so this must not look like "nothing found"
-  if (items.length && items.every(item => !item)) throw new Error('it has a match but didn\'t share its price. Look on its website')
+  if (items.length && items.every(item => !item)) throw new ShopError('This shop has a match, but only shows the price on its own page.', 'has a match without a price')
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i]

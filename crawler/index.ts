@@ -3,6 +3,7 @@ import { api } from '../convex/_generated/api'
 import { shops } from '../data/shops'
 import { importFigure } from './mfc'
 import { fetchRates } from './rates'
+import { detailOf } from './shopError'
 import { searchShop } from './shopSearch'
 
 const ONE_DAY = 1000 * 60 * 60 * 24
@@ -62,7 +63,7 @@ async function run (job: Job) {
   } catch (error) {
     const message = (error as Error).message
 
-    console.error(`✗ ${label} (${took()}): ${message}`)
+    console.error(`✗ ${label} (${took()}): ${detailOf(error)}`)
     await convex.mutation(api.crawler.fail, { secret, jobId: job.jobId, error: message })
   }
 }

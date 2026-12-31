@@ -107,8 +107,13 @@ export default defineSchema({
     input: v.optional(v.string()),
     error: v.optional(v.string()),
     requestedAt: v.number(),
-    // Set while the cloud takes care of it. Otherwise it's for the crawler on the owner's computer.
+    // The cloud does it. Without this, it's for the crawler of a copy that runs on your own computer.
     inCloud: v.optional(v.boolean()),
+    // Each time the cloud plans the check, the number goes up, so that an older plan can't touch it
+    run: v.optional(v.number()),
+    retries: v.optional(v.number()),
+    // Set while it waits for a busy shop or for the next day's checks
+    retryAt: v.optional(v.number()),
     lastSuccess: v.optional(v.number())
   })
     .index('by_status', ['inCloud', 'status', 'requestedAt'])

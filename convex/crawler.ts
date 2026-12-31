@@ -3,6 +3,11 @@ import { internalMutation, mutation, query, MutationCtx } from './_generated/ser
 import type { Doc, Id } from './_generated/dataModel'
 import { figureInfos, parsedListing } from './schema'
 import { saveFigure } from './figures'
+import { internal } from './_generated/api'
+import { cloudBudget } from './lib/cloud'
+import { spend } from './lib/access'
+import { BUSY } from '../crawler/shopError'
+import { CLOUD_TIMEOUT, MAX_QUEUE, RETRY_AFTER, SPACING } from '../data/limits'
 
 const ONE_DAY = 1000 * 60 * 60 * 24
 
@@ -216,35 +221,65 @@ export const setCloudRates = internalMutation({
   handler: async (ctx, { perJpy }) => await saveRates(ctx, perJpy)
 })
 
+// Runs a check at that time. The second call notices when the first one never finished.
+export async function planCloudCheck (ctx: MutationCtx, jobId: Id<'jobs'>, at?: number) {
+  const run = ((await ctx.db.get(jobId))?.run ?? 0) + 1
+  const delay = at === undefined ? 0 : Math.max(0, at - Date.now())
+
+  await ctx.db.patch(jobId, { status: 'queued', error: undefined, inCloud: true, run, retryAt: at })
+  await ctx.scheduler.runAfter(delay, internal.cloud.check, { jobId, run })
+  await ctx.scheduler.runAfter(delay + CLOUD_TIMEOUT, internal.crawler.failCloudJob, { jobId, run, error: BUSY, mayRetry: true })
+}
+
+const isCurrent = (job: Doc<'jobs'> | null, run: number): job is Doc<'jobs'> => !!job?.inCloud && job.run === run
+
 export const startCloudJob = internalMutation({
-  args: { jobId: v.id('jobs') },
-  handler: async (ctx, { jobId }) => {
+  args: { jobId: v.id('jobs'), run: v.number() },
+  handler: async (ctx, { jobId, run }) => {
     const job = await ctx.db.get(jobId)
 
-    return job?.inCloud && job.status === 'queued' ? await startJob(ctx, job) : null
+    if (!isCurrent(job, run) || job.status !== 'queued') return null
+
+    // What was planned for later counts for the day on which it runs
+    if (job.retryAt !== undefined) {
+      const { left, resetsAt } = await cloudBudget(ctx)
+
+      if (!left) {
+        await planCloudCheck(ctx, jobId, resetsAt + Math.floor(Math.random() * MAX_QUEUE) * SPACING)
+
+        return null
+      }
+
+      await spend(ctx, 'cloud', 1, Infinity, '')
+      await ctx.db.patch(jobId, { retryAt: undefined })
+    }
+
+    return await startJob(ctx, job)
   }
 })
 
 export const finishCloudJob = internalMutation({
-  args: { jobId: v.id('jobs'), listings: parsedListings },
-  handler: async (ctx, { jobId, listings }) => {
-    // It may have been given to the owner's computer in the meantime
-    if ((await ctx.db.get(jobId))?.inCloud) await finishShop(ctx, jobId, listings)
+  args: { jobId: v.id('jobs'), run: v.number(), listings: parsedListings },
+  handler: async (ctx, { jobId, run, listings }) => {
+    // It may have been planned again in the meantime
+    if (isCurrent(await ctx.db.get(jobId), run)) await finishShop(ctx, jobId, listings)
   }
 })
 
-// For the checks the cloud couldn't do or never finished
-export const giveToOwner = internalMutation({
-  args: { jobIds: v.array(v.id('jobs')), requestedAt: v.optional(v.number()) },
-  handler: async (ctx, { jobIds, requestedAt }) => {
-    for (const jobId of jobIds) {
-      const job = await ctx.db.get(jobId)
+export const failCloudJob = internalMutation({
+  args: { jobId: v.id('jobs'), run: v.number(), error: v.string(), mayRetry: v.boolean() },
+  handler: async (ctx, { jobId, run, error, mayRetry }) => {
+    const job = await ctx.db.get(jobId)
 
-      if (!job?.inCloud || (job.status !== 'queued' && job.status !== 'running')) continue
-      // A later request has its own deadline
-      if (requestedAt !== undefined && job.requestedAt !== requestedAt) continue
+    if (!isCurrent(job, run) || (job.status !== 'queued' && job.status !== 'running')) return
 
-      await ctx.db.patch(jobId, { status: 'queued', inCloud: undefined })
+    const retries = job.retries ?? 0
+
+    if (mayRetry && retries < RETRY_AFTER.length) {
+      await ctx.db.patch(jobId, { retries: retries + 1 })
+      await planCloudCheck(ctx, jobId, Date.now() + RETRY_AFTER[retries])
+    } else {
+      await ctx.db.patch(jobId, { status: 'failed', error: error.slice(0, 300), retryAt: undefined })
     }
   }
 })
