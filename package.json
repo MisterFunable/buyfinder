@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -n convex,web \"convex dev\" \"next dev\"",
     "crawler": "tsx --env-file=.env.local crawler/index.ts",
+    "crawler:live": "tsx --env-file=.env.production.local crawler/index.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

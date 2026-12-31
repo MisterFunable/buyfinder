@@ -11,6 +11,11 @@ import { verifyGoogleToken } from '../lib/googleToken'
 const search = vi.hoisted(() => vi.fn())
 
 vi.mock('../../crawler/shopSearch', () => ({ searchShop: search }))
+// No enabled shop is hard at the moment, but the rule for them has to keep working
+vi.mock('../../data/enabledShops', () => ({
+  ENABLED_SHOPS: ['solarisjapan', 'hobbygenki', 'ixudeviance', 'akibahobby', 'plazajapan', 'figuya', 'achoonya', 'kappahobby', 'goodsmileshop', 'goodsmileshopeu'],
+  HARD_SHOPS: ['hobbygenki', 'figuya']
+}))
 
 // convex-test loads the functions through these
 const modules = {
@@ -295,6 +300,7 @@ describe('cloud and owner\'s computer', () => {
     expect(all.filter(job => job.status === 'queued').map(job => job.shop).sort()).toEqual([...HARD_SHOPS].sort())
     expect(search).toHaveBeenCalledTimes(EASY)
     expect((await t.query(api.listings.forFigure, { figureId })).listings).toHaveLength(EASY)
+    expect(await t.query(api.status.isWaitingForCrawler, {})).toBe(true)
     expect(await t.mutation(api.crawler.claim, { secret: SECRET })).toMatchObject({ type: 'shop' })
   })
 

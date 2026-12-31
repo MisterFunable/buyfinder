@@ -48,9 +48,9 @@ On 2026-12-29 MyFigureCollection refused the import (HTTP 403), so expect to add
 
 ## Shops
 
-The ten enabled shops are in `data/enabledShops.ts`. They were picked because their settings need no browser or proxy. `data/shops.ts` still has the settings of all the original shops, but many of the others block bots or need a browser, which this crawler doesn't have.
+The enabled shops are in `data/enabledShops.ts`. They were picked because their settings need no browser or proxy. `data/shops.ts` still has the settings of all the original shops, but many of the others block bots or need a browser, which this crawler doesn't have.
 
-On the same date Hobby Genki and Figuya blocked the crawler, and Kappa Hobby, Akiba Hobby and Achoon-ya had no match for the test figures.
+Hobby Genki and Figuya are switched off, because they refuse the crawler even on a home connection. On 2026-12-29 Kappa Hobby, Akiba Hobby and Achoon-ya had no match for the test figures.
 
 When a shop changes its pages, its search fails or finds nothing. Update its selectors in `data/shops.ts`.
 
@@ -74,7 +74,7 @@ When a shop changes its pages, its search fails or finds nothing. Update its sel
 
 4. In `.github/workflows/pages.yml`, fill in your own repository, Convex address and client id. None of them is a secret. In the repository's settings, choose "GitHub Actions" as the source under Pages. Every push to `master` then publishes the site. Fill in the custom domain on the same Pages screen before you create its DNS record.
 
-5. On the computer that does the remaining searches, put the production `NEXT_PUBLIC_CONVEX_URL` and `CRAWLER_SECRET` in `.env.local` and run `npm run crawler`.
+5. On the computer that does the remaining searches, put the production `NEXT_PUBLIC_CONVEX_URL` and `CRAWLER_SECRET` in `.env.production.local` and run `npm run crawler:live`.
 
 Run `npx convex deploy` again whenever something in `convex`, `crawler` or `data` changes, and update the crawler's computer at the same time.
 
