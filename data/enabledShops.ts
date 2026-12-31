@@ -25,11 +25,26 @@ export const ENABLED_SHOPS = [
   'unifig',
   'utopia',
   'fatcat',
-  'japanfigure'
+  'japanfigure',
+  'hobbyfigures',
+  'hubbyte',
+  'irion',
+  'kinue',
+  'regiongeek',
+  'nipponfigures',
+  'exfigure',
+  'insiderjoy',
+  'kamiko',
+  'gundamplanet',
+  'prexhobby',
+  'myoshi',
+  'toynk',
+  'megaculture',
+  'ironstudios'
 ]
 
 // These run on Shopify, which slows us down when we ask many of its shops at once
-export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure']
+export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure', 'hobbyfigures', 'hubbyte', 'irion', 'kinue', 'regiongeek', 'nipponfigures', 'exfigure', 'insiderjoy', 'kamiko', 'gundamplanet', 'prexhobby', 'myoshi', 'toynk', 'megaculture', 'ironstudios']
 
 // Switched off: 'hobbygenki' and 'figuya', which refuse requests like ours (December 2026).
-// Not yet: 'hobbyfigures' and 'hubbyte' list the deposit of a pre-order as the price, and 'anifigz' sends the cloud a page instead of results.
+// Not yet: 'anifigz' sends the cloud a page instead of results.

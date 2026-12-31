@@ -104,6 +104,8 @@ export interface Shop extends ShopInfo {
   // Shopify shops that sell new and used copies on one page, under the lowest price of both
   mixesConditions?: boolean,
   priceInCents?: boolean,
+  // The price of the dearest option. When it's far above the lowest one, that one is a deposit.
+  maxPriceSelector?: string,
   productPage?: { url: RegExp, titleSelector: string, priceSelector: string },
   resultLimit?: number
   limitNonJANResults?: boolean

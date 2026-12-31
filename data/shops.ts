@@ -20,6 +20,7 @@ const shopifySuggestions = {
   linkSelector: "url",
   urlRemoveParams: ["_pos", "_sid", "_ss", "_fid", "_psq", "_psid", "_v"],
   priceSelectors: ["price"],
+  maxPriceSelector: "price_max",
   inStockSelectors: ["available"],
   termsToCheck: [["char", null]] as [SearchTerm, number | null][],
   checkTitleIfJan: true,
@@ -2122,6 +2123,128 @@ export const shops: Shops = {
     country: "GB",
     permanentListings: true,
     noHitShop: true
+  },
+  irion: {
+    ...shopifySuggestions,
+    name: "IRION",
+    url: "https://www.irion.cl",
+    params: { ...shopifySuggestions.params, country: "CL" },
+    isDomesticOnly: true,
+    currency: "CLP",
+    country: "CL",
+    permanentListings: true
+  },
+  kinue: {
+    ...shopifySuggestions,
+    name: "Kinue Store",
+    url: "https://kinuestore.cl",
+    params: { ...shopifySuggestions.params, country: "CL" },
+    isDomesticOnly: true,
+    currency: "CLP",
+    country: "CL",
+    permanentListings: true
+  },
+  regiongeek: {
+    ...shopifySuggestions,
+    name: "Región Geek",
+    url: "https://regiongeek.com",
+    params: { ...shopifySuggestions.params, country: "CL" },
+    currency: "CLP",
+    country: "CL",
+    permanentListings: true
+  },
+  nipponfigures: {
+    ...shopifySuggestions,
+    name: "Nippon Figures",
+    url: "https://nipponfigures.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "JP",
+    permanentListings: true
+  },
+  exfigure: {
+    ...shopifySuggestions,
+    name: "Exfigure",
+    url: "https://exfigure.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "HK",
+    permanentListings: true
+  },
+  insiderjoy: {
+    ...shopifySuggestions,
+    name: "Insiderjoy",
+    url: "https://insiderjoy.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "CN",
+    permanentListings: true
+  },
+  kamiko: {
+    ...shopifySuggestions,
+    name: "Kamiko",
+    url: "https://kamiko.se",
+    params: { ...shopifySuggestions.params, country: "SE" },
+    currency: "SEK",
+    country: "SE",
+    permanentListings: true
+  },
+  gundamplanet: {
+    ...shopifySuggestions,
+    name: "Gundam Planet",
+    url: "https://www.gundamplanet.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    isDomesticOnly: true,
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  prexhobby: {
+    ...shopifySuggestions,
+    name: "PREX Hobby",
+    url: "https://www.prexhobby.com",
+    params: { ...shopifySuggestions.params, country: "CA" },
+    canShipTo: ["CA", "US", "ID"],
+    currency: "CAD",
+    country: "CA",
+    permanentListings: true
+  },
+  myoshi: {
+    ...shopifySuggestions,
+    name: "Myoshi Store",
+    url: "https://myoshistore.in",
+    params: { ...shopifySuggestions.params, country: "IN" },
+    isDomesticOnly: true,
+    currency: "INR",
+    country: "IN",
+    permanentListings: true
+  },
+  toynk: {
+    ...shopifySuggestions,
+    name: "Toynk",
+    url: "https://www.toynk.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  megaculture: {
+    ...shopifySuggestions,
+    name: "Mega Culture",
+    url: "https://www.megaculture.com.au",
+    params: { ...shopifySuggestions.params, country: "AU" },
+    currency: "AUD",
+    country: "AU",
+    permanentListings: true
+  },
+  ironstudios: {
+    ...shopifySuggestions,
+    name: "Iron Studios",
+    url: "https://www.ironstudios.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "US",
+    permanentListings: true
   },
   achoonya: {
     name: "Achoon-ya",

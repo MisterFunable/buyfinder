@@ -610,6 +610,115 @@ const allShops: ShopsClient = {
     isAccurate: false,
     searchByJAN: false
   },
+  irion: {
+    name: "IRION",
+    url: "https://www.irion.cl",
+    currency: "CLP",
+    country: "CL",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  kinue: {
+    name: "Kinue Store",
+    url: "https://kinuestore.cl",
+    currency: "CLP",
+    country: "CL",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  regiongeek: {
+    name: "Región Geek",
+    url: "https://regiongeek.com",
+    currency: "CLP",
+    country: "CL",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  nipponfigures: {
+    name: "Nippon Figures",
+    url: "https://nipponfigures.com",
+    currency: "USD",
+    country: "JP",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  exfigure: {
+    name: "Exfigure",
+    url: "https://exfigure.com",
+    currency: "USD",
+    country: "HK",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  insiderjoy: {
+    name: "Insiderjoy",
+    url: "https://insiderjoy.com",
+    currency: "USD",
+    country: "CN",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  kamiko: {
+    name: "Kamiko",
+    url: "https://kamiko.se",
+    currency: "SEK",
+    country: "SE",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  gundamplanet: {
+    name: "Gundam Planet",
+    url: "https://www.gundamplanet.com",
+    currency: "USD",
+    country: "US",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  prexhobby: {
+    name: "PREX Hobby",
+    url: "https://www.prexhobby.com",
+    currency: "CAD",
+    country: "CA",
+    canShipTo: ["CA", "US", "ID"],
+    isAccurate: false,
+    searchByJAN: true
+  },
+  myoshi: {
+    name: "Myoshi Store",
+    url: "https://myoshistore.in",
+    currency: "INR",
+    country: "IN",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  toynk: {
+    name: "Toynk",
+    url: "https://www.toynk.com",
+    currency: "USD",
+    country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  megaculture: {
+    name: "Mega Culture",
+    url: "https://www.megaculture.com.au",
+    currency: "AUD",
+    country: "AU",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  ironstudios: {
+    name: "Iron Studios",
+    url: "https://www.ironstudios.com",
+    currency: "USD",
+    country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
   achoonya: {
     name: "Achoon-ya",
     url: "https://achoon-ya.com",

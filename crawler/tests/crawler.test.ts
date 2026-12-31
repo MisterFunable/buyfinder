@@ -281,7 +281,7 @@ describe('searchShop', () => {
 
       if (url.pathname === '/bee/search/suggest.json') {
         const product = (title: string, price: string, available = true) => ({ title, price, available, url: `/products/${price}?_pos=1&_psq=x&_psid=a376&_ss=e&_v=1.0` })
-        const products = query === JAN ? [] : [product('Nendoroid Hatsune Miku', '69.99'), product('[Pre-Order] Nendoroid Hatsune Miku', '20.00'), product('Nendoroid Hatsune Miku', '59.99', false), product('Hatsune Miku Scale Figure', '99.99')]
+        const products = query === JAN ? [] : [product('Nendoroid Hatsune Miku', '69.99'), product('[Pre-Order] Nendoroid Hatsune Miku', '20.00'), product('Nendoroid Hatsune Miku', '59.99', false), product('Hatsune Miku Scale Figure', '99.99'), { ...product('Nendoroid Hatsune Miku', '14.95'), price_max: '68.95' }]
 
         return res.setHeader('content-type', 'application/json').end(JSON.stringify({ resources: { results: { products } } }))
       }

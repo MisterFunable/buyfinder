@@ -95,6 +95,7 @@ const ACTION_FIGURE_WORDS = ['actionfig', 'movablefig', 'アクションフィ�
 const NORMALIZED_COMMON_CLASSIFICATIONS = COMMON_CLASSIFICATIONS.map(classifications => classifications.map(classification => cleanString(classification)))
 const NORMALIZED_COMMON_MANUFACTURERS = COMMON_MANUFACTURERS.map(manufacturers => manufacturers.map(manufacturer => cleanString(manufacturer)))
 const NORMALIZED_COMMON_VERSIONS = COMMON_VERSIONS.map(versions => versions.map(version => cleanString(version)))
+const DEPOSIT_RATIO = 1.5
 // So that a shop can see who asks, and tell us if it minds
 const USER_AGENT = 'Buyfinder/2.0 (+https://buyfinder.mechenable.com/about)'
 
@@ -382,6 +383,9 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
 
     subItems = subItems.filter(subItem => {
       if (shop.itemInfoSelector && subItem[shop.itemInfoSelector]) subItem = subItem[shop.itemInfoSelector]
+
+      // The answer doesn't say what the full price is, so a wrong bargain is worse than nothing
+      if (shop.maxPriceSelector && !shop.mixesConditions && Number(subItem[shop.maxPriceSelector]) > Number(selectorHandler(shop.priceSelectors[0], subItem)) * DEPOSIT_RATIO) return false
 
       const jans = figure?.releases.filter(release => !!release.jan).map(release => release.jan) || []
       const itemJAN = subItem[shop.checkPropertyIfJan || '']  || ''
