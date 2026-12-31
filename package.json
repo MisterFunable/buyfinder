@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "concurrently -n convex,web \"convex dev\" \"next dev\"",
     "crawler": "tsx --env-file=.env.local crawler/index.ts",
-    "build": "next build",
+    "build": "next build && node scripts/addPolicy.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -36,6 +36,9 @@
     "react-dom": "18.2.0",
     "react-time-ago": "^7.2.1",
     "string-similarity": "^4.0.4"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@tailwindcss/line-clamp": "^0.4.2",

@@ -222,6 +222,8 @@ describe('parseAPIResults', () => {
 describe('searchShop', () => {
   let server: Server
   const requests: string[] = []
+  const keywords: string[] = []
+  let japanLink: string | undefined
   const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance }, goodsmile: { ...shops.goodsmileshop }, bee: { ...shops.hobbybee }, japan: { ...shops.japanfigure }, animota: { ...shops.animota }, jfigure: { ...shops.jfigure }, anifigz: { ...shops.anifigz } }
   const card = (title: string, url: string, price: string, soldOut = false) => `
     <div class="grid-item"><div class="product-item ${soldOut ? 'sold-out' : ''}"><div class="product-bottom">
@@ -262,14 +264,16 @@ describe('searchShop', () => {
       if (url.pathname === '/goodsmile/ja/search/list') {
         const { search_keyword, search_status } = JSON.parse(url.searchParams.get('filter')!)
 
+        keywords.push(search_keyword)
+
         return res.end(search_keyword === 'ねんどろいど 初音ミク' && search_status === '2' ? `<div class="p-product-list__item"><a class="p-product-list__link" href="/ja/product/1">
           <h2 class="c-title">ねんどろいど 初音ミク</h2><div class="b-product-item__price"><span class="c-price__main">￥6,500</span></div></a></div>` : '')
       }
 
       const json = (data: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(data))
-      const suggestion = (tags: string[]) => json({ resources: { results: { products: [{ title: 'Nendoroid Hatsune Miku', price: '8300', available: true, url: '/products/miku?_pos=1', tags }] } } })
+      const suggestion = (tags: string[], url = '/products/miku?_pos=1') => json({ resources: { results: { products: [{ title: 'Nendoroid Hatsune Miku', price: '8300', available: true, url, tags }] } } })
 
-      if (url.pathname === '/japan/search/suggest.json') return suggestion([])
+      if (url.pathname === '/japan/search/suggest.json') return suggestion([], japanLink)
       if (url.pathname === '/japan/products/miku.js') return json({ variants: [{ title: 'New', price: 1190000, available: true }, { title: 'Pre-Owned', price: 830000, available: true }] })
       if (url.pathname === '/animota/search/suggest.json') return suggestion(['figma', 'used_Rank_B'])
       if (url.pathname === '/anifigz') return json([{ name: 'Nendoroid Hatsune Miku', permalink: 'https://anifigz/miku', prices: { price: '11395' }, is_in_stock: true }, { name: 'Nendoroid Hatsune Miku', permalink: 'https://anifigz/gone', prices: { price: '9995' }, is_in_stock: false }])
@@ -394,6 +398,14 @@ describe('searchShop', () => {
     expect(await searchShop({ ...byHand, jp: {} }, 'goodsmileshop', null)).toEqual([])
   })
 
+  it('sends a name with quotes and symbols without changing the rest of the address', async () => {
+    const odd = { _id: 'odd', name: 'A "B" & C# $& \\ 100%', releases: [], jp: {} }
+
+    // The test server fails on a filter that isn't valid JSON
+    expect(await searchShop(odd, 'goodsmileshop', null)).toEqual([])
+    expect(keywords.at(-1)).toBe('A  B  & C# $&   100%')
+  })
+
   it('reads Shopify suggestions, without sold-out items and deposits', async () => {
     const results = await searchShop({ ...figure, name: 'Nendoroid Hatsune Miku' }, 'hobbybee', null)
 
@@ -407,6 +419,12 @@ describe('searchShop', () => {
     expect(await searchShop(plain, 'japanfigure', null)).toMatchObject([{ price: 8300, currency: 'JPY', condition: 'used' }])
     expect(await searchShop(plain, 'animota', null)).toMatchObject([{ price: 8300, condition: 'used' }])
     expect(await searchShop(plain, 'anifigz', null)).toMatchObject([{ price: 113.95, currency: 'GBP', condition: 'new', url: 'https://anifigz/miku' }])
+  })
+
+  it('never follows a link from a shop to another site', async () => {
+    japanLink = 'https://elsewhere.example/products/miku'
+    await expect(searchShop({ ...figure, name: 'Nendoroid Hatsune Miku' }, 'japanfigure', null)).rejects.toMatchObject({ detail: 'linked to elsewhere.example' })
+    japanLink = undefined
   })
 
   it('reads the product page that a single match leads to', async () => {

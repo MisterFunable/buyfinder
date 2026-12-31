@@ -1,6 +1,7 @@
 import { ConvexError, ObjectType, v } from 'convex/values'
 import { paginationOptsValidator } from 'convex/server'
-import { mutation, query, MutationCtx } from './_generated/server'
+import { internalMutation, mutation, query, MutationCtx } from './_generated/server'
+import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { barcodeRegex } from '../mixins/barcodeRegex'
 import { mfcLinkRegex } from '../mixins/mfcLinkRegex'
@@ -9,6 +10,8 @@ import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, MAX_QUEUE } from '.
 import { isKnownImageHost } from '../data/imageHosts'
 import { cloudChecksPerDay } from './lib/cloud'
 import { Actor, addressKey, canEdit, getActor, personKey, requireActor, session, spend } from './lib/access'
+
+const PRICES_AT_ONCE = 1000
 
 export function mfcIdFromLink (link?: string) {
   return (mfcLinkRegex.exec(link || '') || [])[1] as string | undefined
@@ -104,8 +107,10 @@ export const search = query({
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    // The caller chooses the page size, so it needs a ceiling
-    const result = await ctx.db.query('figures').order('desc').paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, MAX_PAGE) })
+    // The caller chooses the page, so it needs a ceiling. The other options are left out on purpose:
+    // with an endCursor, numItems doesn't count and one call could read every figure.
+    const { numItems, cursor } = paginationOpts
+    const result = await ctx.db.query('figures').order('desc').paginate({ numItems: Math.min(numItems, MAX_PAGE), cursor })
 
     return { ...result, page: result.page.map(publicFigure) }
   }
@@ -294,12 +299,24 @@ export const remove = mutation({
     const rows = [
       ...await ctx.db.query('jans').withIndex('by_figure', q => q.eq('figureId', figureId)).collect(),
       ...await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId)).collect(),
-      ...await ctx.db.query('jobs').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId)).collect(),
-      ...await ctx.db.query('prices').withIndex('by_figure', q => q.eq('figureId', figureId)).collect()
+      ...await ctx.db.query('jobs').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId)).collect()
     ]
 
     for (const row of rows) await ctx.db.delete(row._id)
 
     await ctx.db.delete(figureId)
+    await ctx.scheduler.runAfter(0, internal.figures.removePrices, { figureId })
+  }
+})
+
+// In parts, because years of prices don't fit in one call
+export const removePrices = internalMutation({
+  args: { figureId: v.id('figures') },
+  handler: async (ctx, { figureId }) => {
+    const prices = await ctx.db.query('prices').withIndex('by_figure', q => q.eq('figureId', figureId)).take(PRICES_AT_ONCE)
+
+    for (const price of prices) await ctx.db.delete(price._id)
+
+    if (prices.length === PRICES_AT_ONCE) await ctx.scheduler.runAfter(0, internal.figures.removePrices, { figureId })
   }
 })

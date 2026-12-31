@@ -12,6 +12,7 @@ import FigureImage from '../components/_utils/FigureImage'
 import Notice from '../components/_utils/Notice'
 import PriceDisplay from '../components/_utils/Price'
 import { useAuth } from '../store/AuthContext'
+import readStoredList from '../lib/readStored'
 import NotFound from './404'
 
 function Row ({ label, children }: { label: string, children: React.ReactNode }) {
@@ -47,7 +48,7 @@ export default function FigurePage () {
   useEffect(() => {
     if (!figure) return
 
-    const history: string[] = JSON.parse(localStorage.getItem('searchHistory') || '[]')
+    const history = readStoredList('searchHistory')
 
     localStorage.setItem('searchHistory', JSON.stringify([figure._id, ...history.filter(other => other !== figure._id)].slice(0, 5)))
   }, [figure?._id])

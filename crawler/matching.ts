@@ -33,8 +33,10 @@ function rememberRetryAfter (shop: Shop, error: any) {
   if (!retryAfter) return
 
   const seconds = parseInt(retryAfter)
+  const until = isNaN(seconds) ? new Date(retryAfter).getTime() : Date.now() + seconds * 1000
 
-  blockedUntil.set(shop.url, isNaN(seconds) ? new Date(retryAfter).getTime() : Date.now() + seconds * 1000)
+  // At most a day, in case the shop sends nonsense
+  blockedUntil.set(shop.url, Math.min(until, Date.now() + 1000 * 60 * 60 * 24))
 }
 
 export function describeRequestError (shop: Shop, error: any) {
@@ -102,7 +104,9 @@ const USER_AGENT = 'Buyfinder/2.0 (+https://buyfinder.mechenable.com/about)'
 export function getAPIOptions (url: string, shop: Shop, shopCookies?: Cookie[], bearerToken?: string) {
   const options: AxiosRequestConfig = {
     url,
-    maxBodyLength: Infinity,
+    // Far more than a results page needs, so that a broken shop can't fill the memory
+    maxContentLength: 10_000_000,
+    maxRedirects: 5,
     method: shop.method || 'GET'
   }
 
@@ -151,6 +155,12 @@ function selectorHandler (selector: string, item: any) {
     return value
   }, item)
 }
+
+// Quotes and backslashes would end the text early in the shops that take JSON in their address
+function withSearch (url: string, search: string) {
+  return url.replace('{search}', () => encodeURIComponent(search.replaceAll(/["\\]/g, ' ')))
+}
+
 export async function getAPIResults (shop: Shop, figure: Figure, search: string, retry?: boolean, shopCookies?: Cookie[], bearerToken?: string) {
   const url = retry && shop.retryWithRoute ? (shop.url + shop.retryWithRoute) : (shop.apiURL || (shop.url + shop.searchRoute))
 
@@ -212,7 +222,7 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
       preliminaryOptions[dataOrParams] = setSearchParam(shop.preliminaryParams || {}, searchParamTree, search)
     } else {
       if (shop.preliminaryParams) preliminaryOptions[dataOrParams] = shop.preliminaryParams
-      if (preliminaryOptions.url) preliminaryOptions.url = preliminaryOptions.url.replace('{search}', search)
+      if (preliminaryOptions.url) preliminaryOptions.url = withSearch(preliminaryOptions.url, search)
     }
   
     if ((!searchIsJan || shop.checkTitleIfJan) && shop.replaceParams) {
@@ -264,7 +274,7 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
     options[dataOrParams] = setSearchParam(shop.params || {}, searchParamTree, dataForMainCall || search)
   } else {
     if (shop.params) options[dataOrParams] = shop.params
-    if (options.url) options.url = options.url.replace('{search}', search)
+    if (options.url) options.url = withSearch(options.url, search)
   }
 
   if ((!searchIsJan || shop.checkTitleIfJan) && shop.replaceParams) {

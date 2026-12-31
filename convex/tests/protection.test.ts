@@ -6,7 +6,7 @@ import schema from '../schema'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import { isKnownImageHost } from '../../data/imageHosts'
 import { BUSY, ShopError, UNAVAILABLE } from '../../crawler/shopError'
-import { CLOUD_TIMEOUT, DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, ONE_DAY, RECHECK, RETRY_AFTER, SHOPIFY_SPACING, SPACING, SIGN_INS_PER_HOUR } from '../../data/limits'
+import { CLOUD_TIMEOUT, DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_LISTINGS, MAX_PAGE, ONE_DAY, RECHECK, RETRY_AFTER, SHOPIFY_SPACING, SPACING, SIGN_INS_PER_HOUR } from '../../data/limits'
 import { verifyGoogleToken } from '../lib/googleToken'
 
 const search = vi.hoisted(() => vi.fn())
@@ -411,6 +411,96 @@ describe('checks in the cloud', () => {
 
     expect(await ask(undefined, figureId)).toBe(ENABLED_SHOPS.length)
     expect((await jobs()).every(job => !job.inCloud)).toBe(true)
+  })
+})
+
+describe('robustness', () => {
+  const listing = { title: 'Miku', price: 5000, currency: 'JPY', url: 'https://shop/1', condition: 'new' as const, isDomesticShippingOnly: false }
+
+  beforeEach(() => vi.stubEnv('CLOUD_CHECKS_PER_DAY', '100'))
+
+  it('keeps links that could run code, impossible prices and floods out of the results', async () => {
+    search.mockResolvedValue([
+      listing,
+      { ...listing, url: 'javascript:alert("https://shop")' },
+      { ...listing, url: 'data:text/html,http://x' },
+      { ...listing, url: 'https://shop/2', price: Infinity },
+      { ...listing, url: 'https://shop/3', price: -1 },
+      ...Array.from({ length: 200 }, (_, i) => ({ ...listing, url: `https://shop/many/${i}`, title: 'x'.repeat(5000) }))
+    ])
+
+    const a = await signIn('a')
+    const figureId = await addFigure(a)
+
+    await ask(a, figureId, ['plazajapan'])
+    await runCloud()
+
+    const { listings } = await t.query(api.listings.forFigure, { figureId })
+
+    expect(listings).toHaveLength(MAX_LISTINGS)
+    expect(listings.every(({ url, price, title }) => url.startsWith('https://shop/') && price === 5000 && title.length <= 300)).toBe(true)
+  })
+
+  it('never asks a shop that was switched off while the search waited', async () => {
+    const figureId = await addFigure(await signIn('a'))
+    const jobId = await t.run(ctx => ctx.db.insert('jobs', { type: 'shop', status: 'queued', figureId, shop: 'off', requestedAt: 0, inCloud: true, run: 1 }))
+
+    expect(await t.mutation(internal.crawler.startCloudJob, { jobId, run: 1 })).toEqual({ type: 'gone' })
+    expect(await jobs()).toEqual([])
+  })
+
+  it('takes over searches that were left for a crawler', async () => {
+    const a = await signIn('a')
+
+    vi.stubEnv('CLOUD_CHECKS_PER_DAY', '0')
+    await ask(a, await addFigure(a), ['plazajapan'])
+    await t.mutation(internal.crawler.adoptWaiting)
+    expect(await jobs()).toMatchObject([{ status: 'queued' }])
+    expect((await jobs())[0].inCloud).toBeUndefined()
+
+    vi.stubEnv('CLOUD_CHECKS_PER_DAY', '100')
+    await t.mutation(internal.crawler.adoptWaiting)
+    await runCloud()
+    expect(await jobs()).toMatchObject([{ status: 'done', inCloud: true }])
+  })
+
+  it('doesn\'t let the end of a page get around its size', async () => {
+    const owner = await signIn('admin', 'owner@example.com')
+
+    for (let i = 0; i < 6; i++) await addFigure(owner, `Figure ${i}`)
+
+    const { continueCursor: endCursor } = await t.query(api.figures.list, { paginationOpts: { numItems: 6, cursor: null } })
+    const { page } = await t.query(api.figures.list, { paginationOpts: { numItems: 1, cursor: null, endCursor } })
+
+    expect(page).toHaveLength(1)
+  })
+
+  it('deletes a figure with a long price history completely', async () => {
+    const owner = await signIn('admin', 'owner@example.com')
+    const figureId = await addFigure(owner)
+
+    await t.run(async ctx => {
+      const listingId = await ctx.db.insert('listings', { ...listing, figureId, shop: 'plazajapan', isActive: true, lastSeen: 0 })
+
+      for (let i = 0; i < 1500; i++) await ctx.db.insert('prices', { figureId, listingId, shop: 'plazajapan', condition: 'new', price: i + 1, currency: 'JPY', at: i })
+    })
+    await t.mutation(api.figures.remove, { session: owner, figureId })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect(await t.run(ctx => ctx.db.query('prices').collect())).toEqual([])
+  })
+
+  it('removes every old counter, and signs someone out everywhere', async () => {
+    const sessions = [await signIn('a'), await signIn('a')]
+
+    await t.run(async ctx => { for (let i = 0; i < 1100; i++) await ctx.db.insert('counters', { key: `old${i}`, count: 1, endsAt: 1 }) })
+    await t.mutation(internal.users.cleanUp)
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await t.run(ctx => ctx.db.query('counters').collect())).filter(row => row.key.startsWith('old'))).toEqual([])
+
+    const userId = await t.run(async ctx => (await ctx.db.query('users').first())!._id)
+
+    await t.mutation(internal.users.signOutEverywhere, { userId })
+    for (const session of sessions) expect(await t.query(api.users.me, { session })).toBeNull()
   })
 })
 

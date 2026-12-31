@@ -7,6 +7,7 @@ import Search from '../components/Navbar/Search'
 import FigureCard, { FigureTile, FigureTileSkeletons, FIGURE_GRID } from '../components/Figures/FigureCard'
 import ShopFlag from '../components/_utils/ShopFlag'
 import { shops } from '../data/shopsClient'
+import readStoredList from '../lib/readStored'
 
 const LATEST = { paginationOpts: { numItems: 10, cursor: null } }
 
@@ -23,7 +24,7 @@ export default function Home () {
   const latest = useQuery(api.figures.list, LATEST)
 
   useEffect(() => {
-    setLastSearches(JSON.parse(localStorage.getItem('searchHistory') || '[]'))
+    setLastSearches(readStoredList('searchHistory'))
   }, [])
 
   function clearLastSearches () {

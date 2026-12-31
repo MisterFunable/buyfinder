@@ -86,7 +86,7 @@ Anyone can look at figures and prices. Adding, searching and editing need a Goog
 npx convex env set CLOUD_CHECKS_PER_DAY 100 --prod
 ```
 
-People can change the figures they added. Only admins can change or delete the rest. To block someone, find their id in the `users` table and run `npx convex run users:setBlocked '{"userId": "...", "isBlocked": true}' --prod`.
+People can change the figures they added. Only admins can change or delete the rest. To block someone, find their id in the `users` table and run `npx convex run users:setBlocked '{"userId": "...", "isBlocked": true}' --prod`. After you take an address out of `ADMIN_EMAILS`, run `npx convex run users:signOutEverywhere '{"userId": "..."}' --prod` for that person, because the site only looks up who is an admin when someone signs in.
 
 Google only gives sign-ins to the addresses you listed, so another website can't use this backend to search. Reading the public figures and prices isn't restricted that way, which is what the usage limits in step 3 are for.
 

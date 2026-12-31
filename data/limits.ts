@@ -41,6 +41,9 @@ export const MAX_QUEUE = 300
 
 export const MAX_PAGE = 50
 
+// Offers kept from one check of a shop
+export const MAX_LISTINGS = 50
+
 // How soon the same shop can be asked again about the same figure
 export const RECHECK = { admin: MINUTE * 10, member: HOUR * 6, memberAfterFailure: HOUR }
 

@@ -26,9 +26,9 @@ const toJson = (base64url: string) => JSON.parse(new TextDecoder().decode(toByte
 export async function verifyGoogleToken (token: string, clientId: string | undefined, fetchKeys: (url: string) => Promise<Pick<Response, 'ok' | 'json'>> = fetch): Promise<GoogleResult> {
   if (!clientId) return fail('Sign-in isn\'t set up on this site yet.')
 
-  const parts = token.split('.')
+  const parts = token.length > 5000 ? [] : token.split('.')
 
-  if (parts.length !== 3 || token.length > 5000) return fail('Google\'s answer couldn\'t be read.')
+  if (parts.length !== 3) return fail('Google\'s answer couldn\'t be read.')
 
   const [head, body, signature] = parts
   let header: any, claims: any

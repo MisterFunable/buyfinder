@@ -6,6 +6,7 @@ import getPriceValueFromString from '../lib/getPriceValueFromString'
 import figureReleaseDate from '../lib/figureReleaseDateForComparison'
 import { SearchTerm, Shop } from '../types/Shops'
 import { checkTitle, describeRequestError, getAPIOptions, getAPIResults, getSearches } from './matching'
+import { ShopError, UNAVAILABLE } from './shopError'
 import hasNameWords from './nameWords'
 import type { CrawlFigure, ParsedListing, UnparsedListing } from './types'
 
@@ -40,6 +41,11 @@ async function getQueries (figure: CrawlFigure, shop: Shop) {
 
 // The search only gives the lowest price of a product, so its options say what that price is for
 async function cheapestIsUsed (shop: Shop, url: string) {
+  const host = (address: string) => new URL(address).hostname.replace(/^www\./, '')
+
+  // The address comes from the shop's answer, and it's only the shop itself that we want to ask
+  if (host(url) !== host(shop.url)) throw new ShopError(UNAVAILABLE, `linked to ${host(url)}`)
+
   const { data } = await axios.request(getAPIOptions(`${url.split('?')[0]}.js`, shop)).catch(error => { throw describeRequestError(shop, error) })
   const [cheapest] = (data.variants as { title: string, price: number, available: boolean }[]).filter(variant => variant.available).sort((a, b) => a.price - b.price)
 

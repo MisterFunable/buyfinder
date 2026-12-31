@@ -5,5 +5,8 @@ export async function fetchRates (): Promise<Record<string, number>> {
 
   if (!data.rates?.JPY) throw new Error('unexpected answer')
 
-  return data.rates
+  // Prices are divided by these, so one bad value must not get through
+  return Object.fromEntries(Object.entries(data.rates as Record<string, unknown>).filter((entry): entry is [string, number] => {
+    return /^[A-Z]{3}$/.test(entry[0]) && Number.isFinite(entry[1]) && (entry[1] as number) > 0
+  }))
 }

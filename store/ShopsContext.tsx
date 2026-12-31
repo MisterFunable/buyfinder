@@ -1,14 +1,13 @@
 import { useState, createContext, useContext, useEffect } from "react"
 import { shops } from "../data/shopsClient"
+import readStoredList from "../lib/readStored"
 
 const useShopsController = () => {
   const [userDisabledShopsHaveLoaded, setHasLoaded] = useState(false)
   const [disabledShops, setDisabledShops] = useState<string[]>([])
 
   useEffect(() => {
-    const storedShops = JSON.parse(localStorage.getItem("disabledShops") || 'null')
-
-    setDisabledShops(storedShops !== null ? storedShops : [])
+    setDisabledShops(readStoredList("disabledShops"))
     setHasLoaded(true)
   }, [])
 

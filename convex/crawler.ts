@@ -4,10 +4,11 @@ import type { Doc, Id } from './_generated/dataModel'
 import { figureInfos, parsedListing } from './schema'
 import { saveFigure } from './figures'
 import { internal } from './_generated/api'
-import { cloudBudget } from './lib/cloud'
+import { cloudBudget, cloudChecksPerDay } from './lib/cloud'
 import { spend } from './lib/access'
 import { BUSY } from '../crawler/shopError'
-import { CLOUD_TIMEOUT, MAX_QUEUE, RETRY_AFTER, SPACING } from '../data/limits'
+import { ENABLED_SHOPS } from '../data/enabledShops'
+import { CLOUD_TIMEOUT, MAX_LISTINGS, MAX_QUEUE, RETRY_AFTER, SPACING } from '../data/limits'
 
 const ONE_DAY = 1000 * 60 * 60 * 24
 
@@ -87,6 +88,13 @@ export const claim = mutation({
 })
 
 async function startJob (ctx: MutationCtx, job: Doc<'jobs'>) {
+  // A search that waited must not reach a shop that was switched off in the meantime
+  if (job.type === 'shop' && !ENABLED_SHOPS.includes(job.shop!)) {
+    await ctx.db.delete(job._id)
+
+    return { type: 'gone' as const }
+  }
+
   await ctx.db.patch(job._id, { status: 'running' })
 
   if (job.type === 'figure') return { jobId: job._id, type: 'figure' as const, input: job.input! }
@@ -153,6 +161,14 @@ export const completeShop = mutation({
   }
 })
 
+// Shops send these, and the site shows them as links and prices, so nothing else may get in
+function usable (listings: Infer<typeof parsedListings>) {
+  return listings
+    .filter(({ url, price }) => /^https?:\/\/[^/]/i.test(url) && url.length <= 2000 && Number.isFinite(price) && price > 0)
+    .slice(0, MAX_LISTINGS)
+    .map(listing => ({ ...listing, title: listing.title.slice(0, 300), seller: listing.seller?.slice(0, 100) }))
+}
+
 async function finishShop (ctx: MutationCtx, jobId: Id<'jobs'>, listings: Infer<typeof parsedListings>) {
   const job = await ctx.db.get(jobId)
 
@@ -164,7 +180,7 @@ async function finishShop (ctx: MutationCtx, jobId: Id<'jobs'>, listings: Infer<
   const existing = await ctx.db.query('listings').withIndex('by_figure_and_shop', q => q.eq('figureId', figureId).eq('shop', shop)).collect()
   const seen = new Set<string>()
 
-  for (const listing of listings) {
+  for (const listing of usable(listings)) {
     const key = keyOf(listing)
 
     if (seen.has(key)) continue
@@ -230,6 +246,19 @@ export async function planCloudCheck (ctx: MutationCtx, jobId: Id<'jobs'>, at?: 
   await ctx.scheduler.runAfter(delay, internal.cloud.check, { jobId, run })
   await ctx.scheduler.runAfter(delay + CLOUD_TIMEOUT, internal.crawler.failCloudJob, { jobId, run, error: BUSY, mayRetry: true })
 }
+
+// Searches that were left for a crawler, from before the cloud did them or while its cap was 0.
+// No crawler will come for them on the live site, so the cloud takes them over.
+export const adoptWaiting = internalMutation({
+  args: {},
+  handler: async ctx => {
+    if (!await cloudChecksPerDay(ctx)) return
+
+    const waiting = await ctx.db.query('jobs').withIndex('by_status', q => q.eq('inCloud', undefined).eq('status', 'queued')).take(MAX_QUEUE)
+
+    for (const [index, job] of waiting.filter(job => job.type === 'shop').entries()) await planCloudCheck(ctx, job._id, Date.now() + index * SPACING)
+  }
+})
 
 const isCurrent = (job: Doc<'jobs'> | null, run: number): job is Doc<'jobs'> => !!job?.inCloud && job.run === run
 

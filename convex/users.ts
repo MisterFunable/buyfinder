@@ -1,11 +1,13 @@
 import { v } from 'convex/values'
-import { action, internalMutation, mutation, query } from './_generated/server'
+import { action, internalMutation, mutation, query, MutationCtx } from './_generated/server'
+import type { Id } from './_generated/dataModel'
 import { internal } from './_generated/api'
 import { DAILY, DAILY_PER_ADDRESS, ONE_DAY, SIGN_INS_PER_HOUR } from '../data/limits'
 import { SESSION_LENGTH, addressKey, getActor, hash, personKey, session, spend, used } from './lib/access'
 import { verifyGoogleToken } from './lib/googleToken'
 
 const MAX_SESSIONS = 10
+const CLEANED_AT_ONCE = 500
 
 type SignIn = { ok: true, session: string } | { ok: false, error: string }
 
@@ -89,7 +91,21 @@ export const me = query({
 // For the owner, from a terminal: npx convex run users:setBlocked '{"userId": "...", "isBlocked": true}' --prod
 export const setBlocked = internalMutation({
   args: { userId: v.id('users'), isBlocked: v.boolean() },
-  handler: async (ctx, { userId, isBlocked }) => await ctx.db.patch(userId, { isBlocked })
+  handler: async (ctx, { userId, isBlocked }) => {
+    await ctx.db.patch(userId, { isBlocked })
+    if (isBlocked) await endSessions(ctx, userId)
+  }
+})
+
+async function endSessions (ctx: MutationCtx, userId: Id<'users'>) {
+  for (const row of await ctx.db.query('sessions').withIndex('by_user', q => q.eq('userId', userId)).collect()) await ctx.db.delete(row._id)
+}
+
+// Signs someone out on every device. Also makes a change of ADMIN_EMAILS count right away,
+// because who is an admin is only looked up when signing in.
+export const signOutEverywhere = internalMutation({
+  args: { userId: v.id('users') },
+  handler: async (ctx, { userId }) => await endSessions(ctx, userId)
 })
 
 export const cleanUp = internalMutation({
@@ -97,7 +113,12 @@ export const cleanUp = internalMutation({
   handler: async ctx => {
     const now = Date.now()
 
-    for (const row of await ctx.db.query('sessions').withIndex('by_expiry', q => q.lt('expiresAt', now)).take(500)) await ctx.db.delete(row._id)
-    for (const row of await ctx.db.query('counters').withIndex('by_end', q => q.lt('endsAt', now)).take(500)) await ctx.db.delete(row._id)
+    const sessions = await ctx.db.query('sessions').withIndex('by_expiry', q => q.lt('expiresAt', now)).take(CLEANED_AT_ONCE)
+    const counters = await ctx.db.query('counters').withIndex('by_end', q => q.lt('endsAt', now)).take(CLEANED_AT_ONCE)
+
+    for (const row of [...sessions, ...counters]) await ctx.db.delete(row._id)
+
+    // The privacy page promises that they go, however many there are
+    if (sessions.length === CLEANED_AT_ONCE || counters.length === CLEANED_AT_ONCE) await ctx.scheduler.runAfter(0, internal.users.cleanUp)
   }
 })
