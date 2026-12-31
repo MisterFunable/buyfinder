@@ -6,7 +6,7 @@ import schema from '../schema'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import { isKnownImageHost } from '../../data/imageHosts'
 import { BUSY, ShopError, UNAVAILABLE } from '../../crawler/shopError'
-import { CLOUD_TIMEOUT, DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, ONE_DAY, RECHECK, RETRY_AFTER, SPACING, SIGN_INS_PER_HOUR } from '../../data/limits'
+import { CLOUD_TIMEOUT, DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_PAGE, ONE_DAY, RECHECK, RETRY_AFTER, SHOPIFY_SPACING, SPACING, SIGN_INS_PER_HOUR } from '../../data/limits'
 import { verifyGoogleToken } from '../lib/googleToken'
 
 const search = vi.hoisted(() => vi.fn())
@@ -14,7 +14,8 @@ const search = vi.hoisted(() => vi.fn())
 vi.mock('../../crawler/shopSearch', () => ({ searchShop: search }))
 // A fixed list, so that switching a shop on or off doesn't change the sums below
 vi.mock('../../data/enabledShops', () => ({
-  ENABLED_SHOPS: ['solarisjapan', 'hobbygenki', 'ixudeviance', 'akibahobby', 'plazajapan', 'figuya', 'achoonya', 'kappahobby', 'goodsmileshop', 'goodsmileshopeu']
+  ENABLED_SHOPS: ['solarisjapan', 'hobbygenki', 'ixudeviance', 'akibahobby', 'plazajapan', 'figuya', 'achoonya', 'kappahobby', 'goodsmileshop', 'goodsmileshopeu'],
+  SHOPIFY_SHOPS: ['achoonya', 'kappahobby']
 }))
 
 // convex-test loads the functions through these
@@ -61,7 +62,7 @@ const addFigure = (session: string, name = 'Miku') => t.mutation(api.figures.add
 const ask = (session: string | undefined, figureId: Id<'figures'>, shops = ENABLED_SHOPS) => t.mutation(api.listings.requestSearch, { session, figureId, shops })
 // What the cloud does right away, before its deadline
 async function runCloud () {
-  vi.advanceTimersByTime(1)
+  vi.advanceTimersByTime(SHOPIFY_SPACING + 1)
   await t.finishInProgressScheduledFunctions()
 }
 

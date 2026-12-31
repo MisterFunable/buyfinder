@@ -33,6 +33,9 @@ export const RETRY_AFTER = [MINUTE * 5, HOUR, HOUR * 6]
 // Between checks that waited for the next day, so that they don't all reach the shops at once
 export const SPACING = 1000 * 5
 
+// Between the Shopify shops of one search
+export const SHOPIFY_SPACING = 1000 * 2
+
 // Searches that may wait at once
 export const MAX_QUEUE = 300
 

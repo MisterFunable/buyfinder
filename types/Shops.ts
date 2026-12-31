@@ -97,6 +97,7 @@ export interface Shop extends ShopInfo {
   itemInfoSelector?: string
   resultsBeforeSelector?: [string, string | boolean]
   shadowRoots?: [string, string][]
+  skipTitles?: RegExp,
   resultLimit?: number
   limitNonJANResults?: boolean
   resultCheckTerms?: [string, SearchTerm][]

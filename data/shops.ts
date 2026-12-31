@@ -1,4 +1,29 @@
-import type { Shops } from '../types/Shops'
+import type { SearchTerm, Shops } from '../types/Shops'
+
+// The product suggestions that every Shopify shop offers. The answer has no barcode or currency,
+// so the title is always checked, and the country is sent to get the prices in the shop's own currency.
+const shopifySuggestions = {
+  hasAPI: true,
+  searchRoute: "/search/suggest.json",
+  searchParam: "q",
+  params: {
+    "resources[type]": "product",
+    "resources[limit]": 10,
+    "resources[options][unavailable_products]": "hide",
+    "resources[options][fields]": "title,product_type,variants.title,variants.barcode,vendor"
+  },
+  searchTerms: ["jan", "classification", "char"] as SearchTerm[],
+  resultsSelector: "resources.results.products",
+  titleSelector: "title",
+  linkSelector: "url",
+  urlRemoveParams: ["_pos", "_sid", "_ss", "_fid", "_psq", "_v"],
+  priceSelectors: ["price"],
+  inStockSelectors: ["available"],
+  termsToCheck: [["char", null]] as [SearchTerm, number | null][],
+  checkTitleIfJan: true,
+  itemCondition: "new" as const,
+  noHitShop: true
+}
 
 export const shops: Shops = {
   // amiami: {
@@ -481,79 +506,17 @@ export const shops: Shops = {
     permanentListings: true
   },
   goodsmileshopus: {
+    ...shopifySuggestions,
     name: "Good Smile Shop US",
-    // hasAPI: true,
-    // usesCookies: true,
-    // method: 'POST',
-    // method: 'GET',
-    // responseType: 'html',
     url: "https://www.goodsmileus.com",
-    // apiURL: "https://gpi0c6n2831k9shyp-1.a1.typesense.net/multi_search?x-typesense-api-key=UstcR70Zpzu8g1W7L8MW0N1gdUcAGPrI",
-    useProxy: false,
-    // searchRoute: "/search?options[prefix]=last&filter.v.availability=1&sort_by=relevance&q=",
-    searchRoute: "/search/suggest?resources[options][fields]=product_type,title,tag,variants.barcode,variants.sku,variants.title,vendor&resources[type]=product,collection,article,page&resources[limit]=4&section_id=predictive-search&q=",
-    // params: {
-    //   "searches": [
-    //     {
-    //       "query_by": "name,description,jan,fandom_name,category_name",
-    //       "sort_by": "priority:asc",
-    //       "highlight_full_fields": "name,description,jan,fandom_name,category_name",
-    //       "collection": "products",
-    //       "facet_by": "category_name,fandom_name,genre_name,manufacturer_name,price2,tag_name",
-    //       "max_facet_values": 10,
-    //       "page": 1,
-    //       "per_page": 5
-    //     }
-    //   ]
-    // },
-    // searchParam: "searches.0.q",
-    // replaceParams: [
-    //   ["category", "Prepainted", "products[refinementList][category_name][0]", "Figures"]
-    // ],
-    // replaceParams: [
-    //   ["category", "Prepainted", "searches.0.filter_by", "category_name:=[`Figures`]"]
-    // ],
-    // replaceParams: [
-    //   ["category", "Prepainted", "filter.p.product_type", "Scale+Figure"]
-    // ],
+    params: { ...shopifySuggestions.params, country: "US" },
     skipTerms: [
       ["manufacturer", /(Native|ネイティブ|Rocket Boy|ロケットボーイ)/],
       ["distributor", /(Native|ネイティブ|Rocket Boy|ロケットボーイ)/]
     ],
-    searchTerms: ["jan", "classification", "origin", "char", "title", "version"],
-    // removeTerms: [["scale", true, "classification"]],
-    // clickSelectors: ["#hits2 > div > ol > li:first-child"],
-    // resultsSelector: "results.0.hits",
-    // itemInfoSelector: "document",
-    // titleSelector: "name",
-    // linkSelector: "url",
-    termsToCheck: [["char", null]],
-    // checkPropertyIfJan: "jan",
-    // urlRemoveParams: ["search"],
-    // priceSelectors: ["price", "pprice"],
-    // soldOutSelectors: ["availability"],
-    // soldOutTextContent: ["out_of_stock"],
-    visitResults: true,
-    visitResultsResultSelector: ".product__layout > .product__information",
-    checkTerms: [[".description #specificationsContent", "jan"]],
-    checkExistingListings: true,
-    checkInStockSelectors: [[".product__information button.product__atc:not([disabled])"]],
-    checkPriceSelectors: [".product__information .product__price.product__price--current"],
-    // checkTerms: [[".product__information #specificationsContent", "jan"]],
-    // resultsSelector: "product-card.product-card",
-    resultsSelector: "#predictive-search-results-list > li",
-    resultLimit: 4,
-    titleSelector: "a.predictive-search__item .predictive-search__item-heading",
-    linkSelector: "a.predictive-search__item",
-    priceSelectors: [".predictive-search__item-price"],
-    // soldOutSelectors: [".product-card__info button.btn[disabled]"],
-    itemCondition: "new",
-    waitUntil: "networkidle0",
-    waitForTimeout: 1000,
+    canShipTo: ["US", "CA"],
     currency: "USD",
     country: "US",
-    canShipTo: ["US", "CA"],
-    isAccurate: false,
     permanentListings: true
   },
   goodsmileshopeu: {
@@ -887,29 +850,11 @@ export const shops: Shops = {
     // hasPreorders: false
   },
   ninoma: {
+    ...shopifySuggestions,
     name: "Ninoma",
     url: "https://ninoma.com",
-    searchRoute: "/search?filter.v.availability=1&type=product&q=",
-    replaceParams: [
-      ["category", "Prepainted", "filter.p.product_type", "Figure"],
-      ["category", "Action/Dolls", "filter.p.product_type", "Figure"],
-      ["category", "Model Kits", "filter.p.product_type", "Model Kits"],
-      ["category", "Plushes", "filter.p.product_type", "Plush Toys"]
-    ],
-    searchTerms: ["jan", "classification", "origin", "char", "title", "version", "manufacturer"],
-    retryIfNoResults: true,
-    resultsSelector: ".productgrid--items .productgrid--item",
-    resultLimit: 3,
-    titleSelector: ".productitem h2.productitem--title",
-    soldOutSelectors: ['.productitem__badge--soldout'],
-    linkSelector: ".productitem h2.productitem--title > a",
-    urlRemoveParams: ["_pos", "_sid", "_ss", "_fid"],
-    priceSelectors: [".price__current .money .money", ".price__current > .money"],
-    termsToCheck: [["char", null]],
-    checkTitleIfJan: true,
-    waitUntil: "networkidle2",
+    params: { ...shopifySuggestions.params, country: "JP" },
     currency: "JPY",
-    itemCondition: "new",
     country: "JP",
     permanentListings: true
   },
@@ -984,32 +929,13 @@ export const shops: Shops = {
     noHitShop: true
   },
   animate: {
+    ...shopifySuggestions,
     name: "Animate",
-    useProxy: false,
     url: "https://www.animate.shop",
-    searchRoute: "/search?type=product&options%5Bprefix%5D=last&options%5Bunavailable_products%5D=last&q=",
-    replaceParams: [
-      ["category", "Prepainted", "filter.p.product_type", "Figure"],
-      ["category", "Action/Dolls", "filter.p.product_type", "Figure"],
-      ["category", "Plushes", "filter.p.product_type", "GOODS"]
-    ],
-    searchTerms: ["jan", "origin", "char", "title", "version", "manufacturer"],
-    resultsSelector: ".product-list .product-item",
-    resultLimit: 3,
-    inverseFilter: true,
-    titleSelector: ".product-item__info .product-item__title",
-    linkSelector: "a.product-item__image-wrapper",
-    urlRemoveParams: ["_pos", "_sid", "_ss", "_fid"],
-    priceSelectors: [".price .money"],
-    termsToCheck: [["char", null]],
-    checkTitleIfJan: true,
-    soldOutSelectors: [".product-item__action-list .product-item__action-button.button.button--disabled"],
-    soldOutTextContent: ["Sold out"],
+    params: { ...shopifySuggestions.params, country: "JP" },
     currency: "JPY",
-    itemCondition: "new",
     country: "JP",
-    permanentListings: false,
-    noHitShop: true
+    permanentListings: false
   },
   animatejp: {
     name: "Animate Japan",
@@ -1041,31 +967,14 @@ export const shops: Shops = {
     noHitShop: true
   },
   animateus: {
+    ...shopifySuggestions,
     name: "Animate USA",
     url: "https://animateusaonlineshop.com",
-    searchRoute: "/search?type=product&product_cat=all&q=",
-    replaceParams: [
-      ["category", "Prepainted", "product_cat", "figures"],
-      ["category", "Action/Dolls", "product_cat", "figures"],
-      ["category", "Plushies", "product_cat", "plushies"]
-    ],
-    searchTerms: ["jan", "origin", "char", "title", "version", "manufacturer"],
-    resultsSelector: "#products-grid.products-grid .product.item",
-    resultLimit: 3,
-    inverseFilter: true,
-    titleSelector: ".product-content a.product-loop-title h3.shopify-loop-product__title",
-    linkSelector: ".product-content a.product-loop-title",
-    urlRemoveParams: ["_pos", "_sid", "_ss"],
-    priceSelectors: [".price .amount .money"],
-    termsToCheck: [["char", null], ["classification", null]],
-    checkTitleIfJan: true,
-    soldOutSelectors: [".add-links a.button.product_type_variable.add-disabled-button"],
-    currency: "USD",
-    itemCondition: "new",
-    country: "US",
+    params: { ...shopifySuggestions.params, country: "US" },
     canShipTo: ["US", "CA"],
-    permanentListings: false,
-    noHitShop: true
+    currency: "USD",
+    country: "US",
+    permanentListings: false
   },
   ixudeviance: {
     name: "iXu Deviance",
@@ -1483,23 +1392,15 @@ export const shops: Shops = {
     permanentListings: true
   },
   hobbybee: {
+    ...shopifySuggestions,
     name: "Hobby Bee",
     url: "https://hobby-bee.com",
-    searchRoute: "/a/search?filter_collection%5B0%5D=new-arrival&filter_collection%5B1%5D=pre-order&q=",
-    searchTerms: ["jan", "classification", "char", "title", "version"],
-    resultsSelector: "#MainContent .grid > .product",
-    termsToCheck: [["char", null]],
-    resultLimit: 3,
-    titleSelector: ".product__title > a",
-    linkSelector: ".product__title > a",
-    priceSelectors: [".product__prices > .product__price--on-sale > .money", ".product__prices > .product__price > .money"],
-    soldOutSelectors: ["strong.sold-out-text"],
-    waitUntil: "networkidle2",
+    params: { ...shopifySuggestions.params, country: "CA" },
+    // It shows the deposit as the price of a pre-order
+    skipTitles: /pre-?order/i,
     currency: "CAD",
     country: "CA",
-    itemCondition: "new",
-    permanentListings: true,
-    noHitShop: true
+    permanentListings: true
   },
   nekonokoe: {
     name: "Neko no Koe",

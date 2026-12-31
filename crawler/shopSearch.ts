@@ -60,6 +60,7 @@ export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: 
 
     for (const result of results) {
       if (figure.wrongUrls?.includes(result.url)) continue
+      if (shop.skipTitles?.test(result.title)) continue
 
       const [barcodeInUrl] = barcodeRegex.exec(result.url) || []
 

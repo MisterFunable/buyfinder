@@ -48,9 +48,9 @@ On 2026-12-29 MyFigureCollection refused the import (HTTP 403), so expect to add
 
 ## Shops
 
-The enabled shops are in `data/enabledShops.ts`. They were picked because their settings need no browser or proxy. `data/shops.ts` still has the settings of all the original shops, but many of the others block bots or need a browser, which this crawler doesn't have.
+The enabled shops are in `data/enabledShops.ts`. They were picked because their settings need no browser or proxy. Before you add one, read its `robots.txt`: only shops that don't forbid the search we use belong there. Our requests carry the name Buyfinder and a link to the site. `data/shops.ts` still has the settings of all the original shops, but many of the others block bots or need a browser, which this crawler doesn't have.
 
-Hobby Genki and Figuya are switched off, because they refuse our requests. On 2026-12-29 Kappa Hobby, Akiba Hobby and Achoon-ya had no match for the test figures.
+Hobby Genki and Figuya are switched off, because they refuse our requests and their `robots.txt` forbids the search. Nin-Nin-Game's forbids it too. On 2026-12-29 Kappa Hobby, Akiba Hobby and Achoon-ya had no match for the test figures.
 
 When a shop changes its pages, its search fails or finds nothing. Update its selectors in `data/shops.ts`.
 

@@ -221,10 +221,10 @@ export const setCloudRates = internalMutation({
   handler: async (ctx, { perJpy }) => await saveRates(ctx, perJpy)
 })
 
-// Runs a check at that time. The second call notices when the first one never finished.
-export async function planCloudCheck (ctx: MutationCtx, jobId: Id<'jobs'>, at?: number) {
+// Runs a check at that time, or right away, or after a few moments. The second call notices when the first one never finished.
+export async function planCloudCheck (ctx: MutationCtx, jobId: Id<'jobs'>, at?: number, soon = 0) {
   const run = ((await ctx.db.get(jobId))?.run ?? 0) + 1
-  const delay = at === undefined ? 0 : Math.max(0, at - Date.now())
+  const delay = at === undefined ? soon : Math.max(0, at - Date.now())
 
   await ctx.db.patch(jobId, { status: 'queued', error: undefined, inCloud: true, run, retryAt: at })
   await ctx.scheduler.runAfter(delay, internal.cloud.check, { jobId, run })

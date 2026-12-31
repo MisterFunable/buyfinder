@@ -188,7 +188,7 @@ describe('parseAPIResults', () => {
 describe('searchShop', () => {
   let server: Server
   const requests: string[] = []
-  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance }, goodsmile: { ...shops.goodsmileshop } }
+  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance }, goodsmile: { ...shops.goodsmileshop }, bee: { ...shops.hobbybee } }
   const card = (title: string, url: string, price: string, soldOut = false) => `
     <div class="grid-item"><div class="product-item ${soldOut ? 'sold-out' : ''}"><div class="product-bottom">
       <a class="product-title" href="${url}">${title}</a>
@@ -232,6 +232,13 @@ describe('searchShop', () => {
           <h2 class="c-title">ねんどろいど 初音ミク</h2><div class="b-product-item__price"><span class="c-price__main">￥6,500</span></div></a></div>` : '')
       }
 
+      if (url.pathname === '/bee/search/suggest.json') {
+        const product = (title: string, price: string, available = true) => ({ title, price, available, url: `/products/${price}?_pos=1&_psq=x&_ss=e&_v=1.0` })
+        const products = query === JAN ? [] : [product('Nendoroid Hatsune Miku', '69.99'), product('[Pre-Order] Nendoroid Hatsune Miku', '20.00'), product('Nendoroid Hatsune Miku', '59.99', false), product('Hatsune Miku Scale Figure', '99.99')]
+
+        return res.setHeader('content-type', 'application/json').end(JSON.stringify({ resources: { results: { products } } }))
+      }
+
       if (url.pathname === '/waiting') return res.end('<html><head><meta http-equiv="refresh" content="0;url=/waiting?_sc=1"></head></html>')
 
       if (url.pathname === '/europe/products') {
@@ -266,6 +273,7 @@ describe('searchShop', () => {
     shops.goodsmileshopeu.url = `${base}/europe`
     shops.ixudeviance.url = `${base}/ixu`
     shops.goodsmileshop.url = `${base}/goodsmile`
+    shops.hobbybee.url = `${base}/bee`
   })
 
   afterAll(() => {
@@ -276,6 +284,7 @@ describe('searchShop', () => {
     Object.assign(shops.goodsmileshopeu, original.europe)
     Object.assign(shops.ixudeviance, original.ixu)
     Object.assign(shops.goodsmileshop, original.goodsmile)
+    Object.assign(shops.hobbybee, original.bee)
     server.close()
   })
 
@@ -328,6 +337,13 @@ describe('searchShop', () => {
 
     expect(await searchShop({ ...byHand, jp: { char: '初音ミク', classification: 'ねんどろいど' } }, 'goodsmileshop', null)).toMatchObject([{ price: 6500, currency: 'JPY' }])
     expect(await searchShop({ ...byHand, jp: {} }, 'goodsmileshop', null)).toEqual([])
+  })
+
+  it('reads Shopify suggestions, without sold-out items and deposits', async () => {
+    const results = await searchShop(figure, 'hobbybee', null)
+
+    expect(results).toMatchObject([{ title: 'Nendoroid Hatsune Miku', price: 69.99, currency: 'CAD' }])
+    expect(results[0].url).toMatch(/\/products\/69\.99$/)
   })
 
   it('sends the barcode to iXu Deviance and keeps what can be ordered', async () => {

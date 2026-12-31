@@ -3,8 +3,8 @@ import { mutation, query, MutationCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import { planCloudCheck, updatePriceData } from './crawler'
 import { cloudBudget, cloudChecksPerDay } from './lib/cloud'
-import { ENABLED_SHOPS } from '../data/enabledShops'
-import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_QUEUE, SPACING, canCheckAgain } from '../data/limits'
+import { ENABLED_SHOPS, SHOPIFY_SHOPS } from '../data/enabledShops'
+import { DAILY, DAILY_PER_ADDRESS, DAILY_PER_SITE, MAX_QUEUE, SHOPIFY_SPACING, SPACING, canCheckAgain } from '../data/limits'
 import { addressKey, canEdit, personKey, requireActor, session, spend, used } from './lib/access'
 
 export const forFigure = query({
@@ -57,12 +57,14 @@ export const requestSearch = mutation({
     if (waiting + later.length > MAX_QUEUE && !isAdmin) throw new ConvexError('Too many searches are waiting. Try again later.')
     if (today.length) await spend(ctx, 'cloud', today.length, Infinity, '')
 
+    const shopify = due.map(({ shop }) => shop).filter(shop => SHOPIFY_SHOPS.includes(shop))
+
     for (const [index, { shop, job }] of due.entries()) {
       const data = { status: 'queued' as const, error: undefined, requestedAt: now, inCloud: undefined, retries: undefined, retryAt: undefined }
       const jobId = job?._id ?? await ctx.db.insert('jobs', { type: 'shop', figureId, shop, ...data })
 
       if (job) await ctx.db.patch(jobId, data)
-      if (inCloud) await planCloudCheck(ctx, jobId, index < today.length ? undefined : resetsAt + (waiting + index - today.length) * SPACING)
+      if (inCloud) await planCloudCheck(ctx, jobId, index < today.length ? undefined : resetsAt + (waiting + index - today.length) * SPACING, Math.max(0, shopify.indexOf(shop)) * SHOPIFY_SPACING)
     }
 
     return due.length

@@ -95,6 +95,9 @@ const ACTION_FIGURE_WORDS = ['actionfig', 'movablefig', 'アクションフィ�
 const NORMALIZED_COMMON_CLASSIFICATIONS = COMMON_CLASSIFICATIONS.map(classifications => classifications.map(classification => cleanString(classification)))
 const NORMALIZED_COMMON_MANUFACTURERS = COMMON_MANUFACTURERS.map(manufacturers => manufacturers.map(manufacturer => cleanString(manufacturer)))
 const NORMALIZED_COMMON_VERSIONS = COMMON_VERSIONS.map(versions => versions.map(version => cleanString(version)))
+// So that a shop can see who asks, and tell us if it minds
+const USER_AGENT = 'Buyfinder/2.0 (+https://buyfinder.mechenable.com/about)'
+
 export function getAPIOptions (url: string, shop: Shop, shopCookies?: Cookie[], bearerToken?: string) {
   const options: AxiosRequestConfig = {
     url,
@@ -121,6 +124,8 @@ export function getAPIOptions (url: string, shop: Shop, shopCookies?: Cookie[], 
       'Authorization': bearerToken
     }
   }
+
+  options.headers = { 'User-Agent': USER_AGENT, ...options.headers }
 
   return options
 }
