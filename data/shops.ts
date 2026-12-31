@@ -28,6 +28,23 @@ const shopifySuggestions = {
   noHitShop: true
 }
 
+// The product list that WooCommerce shops offer. The barcode isn't part of the search.
+const wooProducts = {
+  hasAPI: true,
+  searchRoute: "/wp-json/wc/store/v1/products",
+  params: { per_page: 20 },
+  searchParam: "search",
+  searchTerms: ["classification", "char"] as SearchTerm[],
+  termsToCheck: [["char", null]] as [SearchTerm, number | null][],
+  resultsSelector: "",
+  titleSelector: "name",
+  linkSelector: "permalink",
+  priceSelectors: ["prices.price"],
+  inStockSelectors: ["is_in_stock"],
+  itemCondition: "new" as const,
+  noHitShop: true
+}
+
 export const shops: Shops = {
   // amiami: {
   //   name: "AmiAmi",
@@ -1558,36 +1575,6 @@ export const shops: Shops = {
     hasGarageKits: true,
     hasPreorders: false
   },
-  animenpc: {
-    name: "Anime NPC",
-    url: "https://animenpc.com",
-    searchRoute: "/?post_type=product&s=",
-    searchTerms: ["origin", "char", "title", "version", "classification", "manufacturer"],
-    resultLimit: 3,
-    // resultsSelector: "main#main > .product .summary",
-    resultsSelector: "ul.products > li.product",
-    // titleSelector: ".product_title.entry-title",
-    titleSelector: "a.woocommerce-loop-product__link > h2",
-    linkSelector: "a.woocommerce-loop-product__link",
-    compareWithFigureName: true,
-    // priceSelectors: [".price ins .amount", ".price .amount:first-child"],
-    priceSelectors: ["span.price > span.amount:first-child"],
-    // clickSelectors: ["main#main > ul.products > li.product.instock:first-child"],
-    buttonSelector: "a.add_to_cart_button",
-    // soldOutSelectors: [".out-of-stock", ".prowc_product_countdown_time_ended"],
-    // checkTerms: [[".product_meta > .sku_wrapper > .sku", "jan"]],
-    // checkExistingListings: true,
-    // checkPriceSelectors: ["main#main > .product .summary .price ins .amount", "main#main > .product .summary .price .amount:first-child"],
-    // checkInStockSelectors: [["form.cart button.single_add_to_cart_button:not(:disabled)"]],
-    // checkSoldOutSelectors: [[".out-of-stock"], [".prowc_product_countdown_time_ended"]],
-    itemCondition: "new",
-    currency: "USD",
-    country: "JP",
-    permanentListings: true,
-    waitUntil: "networkidle0",
-    isAccurate: false,
-    noHitShop: true
-  },
   animota: {
     ...shopifySuggestions,
     name: "animota",
@@ -2104,25 +2091,13 @@ export const shops: Shops = {
     permanentListings: true
   },
   anifigz: {
+    ...wooProducts,
     name: "AniFigz",
-    hasAPI: true,
-    apiURL: "https://anifigz.co.uk/wp-json/wc/store/v1/products",
     url: "https://anifigz.co.uk",
-    params: { per_page: 20 },
-    searchParam: "search",
-    searchTerms: ["classification", "char"],
-    termsToCheck: [["char", null]],
-    resultsSelector: "",
-    titleSelector: "name",
-    linkSelector: "permalink",
-    priceSelectors: ["prices.price"],
     priceInCents: true,
-    inStockSelectors: ["is_in_stock"],
-    itemCondition: "new",
     currency: "GBP",
     country: "GB",
-    permanentListings: true,
-    noHitShop: true
+    permanentListings: true
   },
   irion: {
     ...shopifySuggestions,
@@ -2244,6 +2219,211 @@ export const shops: Shops = {
     params: { ...shopifySuggestions.params, country: "US" },
     currency: "USD",
     country: "US",
+    permanentListings: true
+  },
+  gaijingadgets: {
+    ...shopifySuggestions,
+    name: "Gaijin Gadgets",
+    url: "https://gaijingadgets.com",
+    params: { ...shopifySuggestions.params, country: "GB" },
+    isDomesticOnly: true,
+    currency: "GBP",
+    country: "GB",
+    permanentListings: true
+  },
+  curibo: {
+    ...shopifySuggestions,
+    name: "Curibo",
+    url: "https://curibo.co.uk",
+    params: { ...shopifySuggestions.params, country: "GB" },
+    currency: "GBP",
+    country: "GB",
+    permanentListings: true
+  },
+  akibaraxpress: {
+    ...shopifySuggestions,
+    name: "Akibara Xpress",
+    url: "https://akibaraxpress.com",
+    params: { ...shopifySuggestions.params, country: "MX" },
+    isDomesticOnly: true,
+    currency: "MXN",
+    country: "MX",
+    permanentListings: true
+  },
+  otakumart: {
+    ...shopifySuggestions,
+    name: "Otakumart",
+    url: "https://otakumart.co.nz",
+    params: { ...shopifySuggestions.params, country: "NZ" },
+    currency: "NZD",
+    country: "NZ",
+    permanentListings: true
+  },
+  sugoi: {
+    ...shopifySuggestions,
+    name: "Sugoi",
+    url: "https://sugoi.shop",
+    params: { ...shopifySuggestions.params, country: "AU" },
+    currency: "AUD",
+    country: "AU",
+    permanentListings: true
+  },
+  sinohobby: {
+    ...shopifySuggestions,
+    name: "Sino Hobby",
+    url: "https://sinohobby.ca",
+    params: { ...shopifySuggestions.params, country: "CA" },
+    currency: "CAD",
+    country: "CA",
+    permanentListings: true
+  },
+  theanimethrone: {
+    ...shopifySuggestions,
+    name: "The Anime Throne",
+    url: "https://theanimethrone.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  animeseki: {
+    ...shopifySuggestions,
+    name: "AnimeSeki",
+    url: "https://animeseki.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    isDomesticOnly: true,
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  nakamatoys: {
+    ...shopifySuggestions,
+    name: "Nakama Toys",
+    url: "https://www.nakamatoys.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    isDomesticOnly: true,
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  toyarena: {
+    ...shopifySuggestions,
+    name: "ToyArena",
+    url: "https://www.toyarena.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  otakuhouse: {
+    ...shopifySuggestions,
+    name: "Otaku House",
+    url: "https://shop.otakuhouse.com",
+    params: { ...shopifySuggestions.params, country: "SG" },
+    currency: "SGD",
+    country: "SG",
+    permanentListings: true
+  },
+  toycoin: {
+    ...shopifySuggestions,
+    name: "ToyCoin",
+    url: "https://www.toycoin.com.sg",
+    params: { ...shopifySuggestions.params, country: "SG" },
+    currency: "SGD",
+    country: "SG",
+    permanentListings: true
+  },
+  candytoyo: {
+    ...shopifySuggestions,
+    name: "Candytoyo",
+    url: "https://www.candytoyo.sg",
+    params: { ...shopifySuggestions.params, country: "SG" },
+    currency: "SGD",
+    country: "SG",
+    permanentListings: true
+  },
+  toyorgame: {
+    ...shopifySuggestions,
+    name: "Toy Or Game",
+    url: "https://toyorgame.com.sg",
+    params: { ...shopifySuggestions.params, country: "SG" },
+    isDomesticOnly: true,
+    currency: "SGD",
+    country: "SG",
+    permanentListings: true
+  },
+  littlethings: {
+    ...shopifySuggestions,
+    name: "The Little Things",
+    url: "https://littlethingsme.com",
+    params: { ...shopifySuggestions.params, country: "AE" },
+    currency: "AED",
+    country: "AE",
+    permanentListings: true
+  },
+  extalia: {
+    ...shopifySuggestions,
+    name: "Extalia Toys",
+    url: "https://www.extaliatoys.com",
+    params: { ...shopifySuggestions.params, country: "ID" },
+    currency: "IDR",
+    country: "ID",
+    permanentListings: true
+  },
+  ohgatcha: {
+    ...shopifySuggestions,
+    name: "Oh Gatcha",
+    url: "https://ohgatcha.com",
+    params: { ...shopifySuggestions.params, country: "MY" },
+    currency: "MYR",
+    country: "MY",
+    permanentListings: true
+  },
+  ctbox: {
+    ...shopifySuggestions,
+    name: "Collectors Toy Box",
+    url: "https://www.ctboxmanila.com",
+    params: { ...shopifySuggestions.params, country: "PH" },
+    isDomesticOnly: true,
+    currency: "PHP",
+    country: "PH",
+    permanentListings: true
+  },
+  geekon: {
+    ...wooProducts,
+    name: "Geekon",
+    url: "https://geekon.com.ar",
+    priceInCents: true,
+    isDomesticOnly: true,
+    currency: "ARS",
+    country: "AR",
+    permanentListings: true
+  },
+  homidori: {
+    ...wooProducts,
+    name: "Homidori",
+    url: "https://homidori.com",
+    isDomesticOnly: true,
+    currency: "PEN",
+    country: "PE",
+    permanentListings: true
+  },
+  animefiguresuk: {
+    ...wooProducts,
+    name: "Anime Figures UK",
+    url: "https://animefigures.co.uk",
+    priceInCents: true,
+    currency: "GBP",
+    country: "GB",
+    permanentListings: true
+  },
+  animenpc: {
+    ...wooProducts,
+    name: "Anime NPC",
+    url: "https://animenpc.com",
+    priceInCents: true,
+    currency: "USD",
+    country: "JP",
     permanentListings: true
   },
   achoonya: {

@@ -1,7 +1,7 @@
 import countries from 'i18n-iso-countries'
 import { describe, expect, it } from 'vitest'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
-import { hostOf, isSearched, stores } from '../../data/stores'
+import { hostOf, isSearched, storeOf, stores } from '../../data/stores'
 import { shipsTo } from '../storeShipping'
 import type { Store } from '../../types/Store'
 
@@ -51,5 +51,13 @@ describe('the store list', () => {
 
   it('marks every shop that Buyfinder searches', () => {
     expect(stores.filter(isSearched)).toHaveLength(ENABLED_SHOPS.length)
+  })
+
+  it('knows which searched shops deliver somewhere', () => {
+    const delivering = ENABLED_SHOPS.filter(shop => shipsTo(storeOf(shop), 'CL') !== 'no')
+
+    expect(delivering).toContain('irion')
+    expect(delivering).not.toContain('hubbyte')
+    expect(delivering).not.toContain('japanfigure')
   })
 })

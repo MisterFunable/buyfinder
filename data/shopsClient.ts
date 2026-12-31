@@ -377,14 +377,6 @@ const allShops: ShopsClient = {
     restockPotential: true,
     searchByJAN: true
   },
-  animenpc: {
-    name: "Anime NPC",
-    url: "https://animenpc.com",
-    currency: "USD",
-    country: "JP",
-    isAccurate: false,
-    searchByJAN: false
-  },
   // animeexport: {
   //   name: "Anime Export",
   //   url: "https://www.anime-export.com",
@@ -716,6 +708,190 @@ const allShops: ShopsClient = {
     url: "https://www.ironstudios.com",
     currency: "USD",
     country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  gaijingadgets: {
+    name: "Gaijin Gadgets",
+    url: "https://gaijingadgets.com",
+    currency: "GBP",
+    country: "GB",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  curibo: {
+    name: "Curibo",
+    url: "https://curibo.co.uk",
+    currency: "GBP",
+    country: "GB",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  akibaraxpress: {
+    name: "Akibara Xpress",
+    url: "https://akibaraxpress.com",
+    currency: "MXN",
+    country: "MX",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  otakumart: {
+    name: "Otakumart",
+    url: "https://otakumart.co.nz",
+    currency: "NZD",
+    country: "NZ",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  sugoi: {
+    name: "Sugoi",
+    url: "https://sugoi.shop",
+    currency: "AUD",
+    country: "AU",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  sinohobby: {
+    name: "Sino Hobby",
+    url: "https://sinohobby.ca",
+    currency: "CAD",
+    country: "CA",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  theanimethrone: {
+    name: "The Anime Throne",
+    url: "https://theanimethrone.com",
+    currency: "USD",
+    country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  animeseki: {
+    name: "AnimeSeki",
+    url: "https://animeseki.com",
+    currency: "USD",
+    country: "US",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  nakamatoys: {
+    name: "Nakama Toys",
+    url: "https://www.nakamatoys.com",
+    currency: "USD",
+    country: "US",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  toyarena: {
+    name: "ToyArena",
+    url: "https://www.toyarena.com",
+    currency: "USD",
+    country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  otakuhouse: {
+    name: "Otaku House",
+    url: "https://shop.otakuhouse.com",
+    currency: "SGD",
+    country: "SG",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  toycoin: {
+    name: "ToyCoin",
+    url: "https://www.toycoin.com.sg",
+    currency: "SGD",
+    country: "SG",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  candytoyo: {
+    name: "Candytoyo",
+    url: "https://www.candytoyo.sg",
+    currency: "SGD",
+    country: "SG",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  toyorgame: {
+    name: "Toy Or Game",
+    url: "https://toyorgame.com.sg",
+    currency: "SGD",
+    country: "SG",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  littlethings: {
+    name: "The Little Things",
+    url: "https://littlethingsme.com",
+    currency: "AED",
+    country: "AE",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  extalia: {
+    name: "Extalia Toys",
+    url: "https://www.extaliatoys.com",
+    currency: "IDR",
+    country: "ID",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  ohgatcha: {
+    name: "Oh Gatcha",
+    url: "https://ohgatcha.com",
+    currency: "MYR",
+    country: "MY",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  ctbox: {
+    name: "Collectors Toy Box",
+    url: "https://www.ctboxmanila.com",
+    currency: "PHP",
+    country: "PH",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  geekon: {
+    name: "Geekon",
+    url: "https://geekon.com.ar",
+    currency: "ARS",
+    country: "AR",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  homidori: {
+    name: "Homidori",
+    url: "https://homidori.com",
+    currency: "PEN",
+    country: "PE",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  animefiguresuk: {
+    name: "Anime Figures UK",
+    url: "https://animefigures.co.uk",
+    currency: "GBP",
+    country: "GB",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  animenpc: {
+    name: "Anime NPC",
+    url: "https://animenpc.com",
+    currency: "USD",
+    country: "JP",
     isAccurate: false,
     searchByJAN: true
   },

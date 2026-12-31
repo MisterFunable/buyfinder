@@ -39,11 +39,33 @@ export const ENABLED_SHOPS = [
   'myoshi',
   'toynk',
   'megaculture',
-  'ironstudios'
+  'ironstudios',
+  'gaijingadgets',
+  'curibo',
+  'akibaraxpress',
+  'otakumart',
+  'sugoi',
+  'sinohobby',
+  'theanimethrone',
+  'animeseki',
+  'nakamatoys',
+  'toyarena',
+  'otakuhouse',
+  'toycoin',
+  'candytoyo',
+  'toyorgame',
+  'littlethings',
+  'extalia',
+  'ohgatcha',
+  'ctbox',
+  'geekon',
+  'homidori',
+  'animefiguresuk',
+  'animenpc'
 ]
 
 // These run on Shopify, which slows us down when we ask many of its shops at once
-export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure', 'hobbyfigures', 'hubbyte', 'irion', 'kinue', 'regiongeek', 'nipponfigures', 'exfigure', 'kamiko', 'gundamplanet', 'prexhobby', 'myoshi', 'toynk', 'megaculture', 'ironstudios']
+export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure', 'hobbyfigures', 'hubbyte', 'irion', 'kinue', 'regiongeek', 'nipponfigures', 'exfigure', 'kamiko', 'gundamplanet', 'prexhobby', 'myoshi', 'toynk', 'megaculture', 'ironstudios', 'gaijingadgets', 'curibo', 'akibaraxpress', 'otakumart', 'sugoi', 'sinohobby', 'theanimethrone', 'animeseki', 'nakamatoys', 'toyarena', 'otakuhouse', 'toycoin', 'candytoyo', 'toyorgame', 'littlethings', 'extalia', 'ohgatcha', 'ctbox']
 
 // Switched off: 'hobbygenki' and 'figuya', which refuse requests like ours (December 2026).
 // Not yet: 'anifigz' sends the cloud a page instead of results, and 'insiderjoy' may put used and new copies

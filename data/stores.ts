@@ -165,7 +165,7 @@ export const isSearched = (store: Store) => searchedHosts.has(hostOf(store.url))
 // A shop that Buyfinder starts to search shows up here by itself, even before it has an entry above
 const fromSearch: Store[] = Object.values(shops)
   .filter(({ url }) => !listedHosts.has(hostOf(url)))
-  .map(({ name, url, country, canShipTo }) => ({ name, url, country: country === 'global' ? null : country, reach: canShipTo ? 'listed' : 'unclear', to: canShipTo }))
+  .map(({ name, url, country, canShipTo, isDomesticOnly }) => ({ name, url, country: country === 'global' ? null : country, reach: canShipTo || isDomesticOnly ? 'listed' : 'unclear', to: canShipTo || (isDomesticOnly ? [country] : undefined) }))
 
 export const stores: Store[] = [...LIST, ...fromSearch].map(store => {
   const codes = countriesOf[hostOf(store.url)]
@@ -179,3 +179,7 @@ export const stores: Store[] = [...LIST, ...fromSearch].map(store => {
     ? { ...store, reach: store.reach === 'worldwide' ? 'worldwide' : 'unclear', to: [...new Set([...(store.to || []), ...to.filter(code => code !== '*')])] }
     : { ...store, reach: 'listed', to }
 })
+
+const byHost = new Map(stores.map(store => [hostOf(store.url), store]))
+
+export const storeOf = (shop: string) => byHost.get(hostOf(shops[shop].url))!

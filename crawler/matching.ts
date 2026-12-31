@@ -156,6 +156,13 @@ function selectorHandler (selector: string, item: any) {
   }, item)
 }
 
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: '\'', lt: '<', gt: '>', nbsp: ' ' }
+
+// Some shops write "&amp;" or "&#8211;" in their titles
+const plainText = (title: string) => title
+  .replace(/&#(\d{1,6});/g, (text, code) => Number(code) <= 0x10FFFF ? String.fromCodePoint(Number(code)) : text)
+  .replace(/&(amp|quot|apos|lt|gt|nbsp);/g, (_, name) => ENTITIES[name])
+
 // Quotes and backslashes would end the text early in the shops that take JSON in their address
 function withSearch (url: string, search: string) {
   return url.replace('{search}', () => encodeURIComponent(search.replaceAll(/["\\]/g, ' ')))
@@ -440,7 +447,7 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
       if (shop.itemInfoSelector && subItem[shop.itemInfoSelector]) subItem = subItem[shop.itemInfoSelector]
 
       const titleItem = shop.isTitleSelectorGlobal ? item : subItem
-      const title = shop.titleSelector ? `${(titleItem)[shop.titleSelector]}` : ''
+      const title = shop.titleSelector ? plainText(`${(titleItem)[shop.titleSelector]}`) : ''
 
       const priceItem = shop.isPriceSelectorGlobal ? item : subItem
 
