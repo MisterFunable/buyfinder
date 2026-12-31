@@ -35,9 +35,10 @@ export default function Navbar () {
           <span>buy<span className="font-bold">finder</span></span>
         </Link>
         <Link className={linkClass('/figures')} aria-current={router.pathname === '/figures' ? 'page' : undefined} href="/figures">Browse</Link>
-        <Link className={linkClass('/stores')} aria-current={router.pathname === '/stores' ? 'page' : undefined} href="/stores" title="Where to buy figures">
-          <FontAwesomeIcon icon={faStore} className="sm:hidden" />
-          <span className="sr-only sm:not-sr-only">Stores</span>
+        <Link className={linkClass('/stores')} aria-current={router.pathname === '/stores' ? 'page' : undefined} href="/stores" title="Where to buy figures" aria-label="Stores">
+          {/* Font Awesome's styles come later and undo "sm:hidden" on the icon itself */}
+          <span className="sm:hidden"><FontAwesomeIcon icon={faStore} /></span>
+          <span className="hidden sm:inline">Stores</span>
         </Link>
         {
           isHomePage ? <div className="flex-1" /> : (

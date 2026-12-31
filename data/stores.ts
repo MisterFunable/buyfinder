@@ -170,5 +170,12 @@ const fromSearch: Store[] = Object.values(shops)
 export const stores: Store[] = [...LIST, ...fromSearch].map(store => {
   const codes = countriesOf[hostOf(store.url)]
 
-  return codes ? { ...store, reach: 'listed', to: codes.split(' ') } : store
+  if (!codes) return store
+
+  const to = codes.split(' ')
+
+  // "*" is Shopify's rest of the world: the shop didn't name those countries, so they stay a question
+  return to.includes('*')
+    ? { ...store, reach: store.reach === 'worldwide' ? 'worldwide' : 'unclear', to: [...new Set([...(store.to || []), ...to.filter(code => code !== '*')])] }
+    : { ...store, reach: 'listed', to }
 })
