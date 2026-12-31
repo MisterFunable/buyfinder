@@ -16,7 +16,7 @@ const shopifySuggestions = {
   resultsSelector: "resources.results.products",
   titleSelector: "title",
   linkSelector: "url",
-  urlRemoveParams: ["_pos", "_sid", "_ss", "_fid", "_psq", "_v"],
+  urlRemoveParams: ["_pos", "_sid", "_ss", "_fid", "_psq", "_psid", "_v"],
   priceSelectors: ["price"],
   inStockSelectors: ["available"],
   termsToCheck: [["char", null]] as [SearchTerm, number | null][],
