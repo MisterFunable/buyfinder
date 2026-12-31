@@ -276,7 +276,7 @@ describe('searchShop', () => {
       if (url.pathname === '/japan/search/suggest.json') return suggestion([], japanLink)
       if (url.pathname === '/japan/products/miku.js') return json({ variants: [{ title: 'New', price: 1190000, available: true }, { title: 'Pre-Owned', price: 830000, available: true }] })
       if (url.pathname === '/animota/search/suggest.json') return suggestion(['figma', 'used_Rank_B'])
-      if (url.pathname === '/anifigz') return json([{ name: 'Nendoroid Hatsune Miku &#8211; Good Smile &amp; Co', permalink: 'https://anifigz/miku', prices: { price: '11395' }, is_in_stock: true }, { name: 'Nendoroid Hatsune Miku', permalink: 'https://anifigz/gone', prices: { price: '9995' }, is_in_stock: false }])
+      if (url.pathname === '/anifigz') return json([{ name: 'Nendoroid Hatsune Miku &#8211; Good Smile &amp; Co<br>[Pre-Order]', permalink: 'https://anifigz/miku', prices: { price: '11395' }, is_in_stock: true }, { name: 'Nendoroid Hatsune Miku', permalink: 'https://anifigz/gone', prices: { price: '9995' }, is_in_stock: false }])
       if (url.pathname === '/jfigure/index.php') {
         if (url.searchParams.get('main_page') === 'search_result') return res.writeHead(302, { location: '/jfigure/index.php?main_page=product_info&products_id=1' }).end()
 
@@ -418,7 +418,7 @@ describe('searchShop', () => {
 
     expect(await searchShop(plain, 'japanfigure', null)).toMatchObject([{ price: 8300, currency: 'JPY', condition: 'used' }])
     expect(await searchShop(plain, 'animota', null)).toMatchObject([{ price: 8300, condition: 'used' }])
-    expect(await searchShop(plain, 'anifigz', null)).toMatchObject([{ title: 'Nendoroid Hatsune Miku – Good Smile & Co', price: 113.95, currency: 'GBP', condition: 'new', url: 'https://anifigz/miku' }])
+    expect(await searchShop(plain, 'anifigz', null)).toMatchObject([{ title: 'Nendoroid Hatsune Miku – Good Smile & Co [Pre-Order]', price: 113.95, currency: 'GBP', condition: 'new', url: 'https://anifigz/miku' }])
   })
 
   it('never follows a link from a shop to another site', async () => {

@@ -158,8 +158,9 @@ function selectorHandler (selector: string, item: any) {
 
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: '\'', lt: '<', gt: '>', nbsp: ' ' }
 
-// Some shops write "&amp;" or "&#8211;" in their titles
+// Some shops write "&amp;", "&#8211;" or "<br>" in their titles
 const plainText = (title: string) => title
+  .replace(/\s*<br\s*\/?>\s*/gi, ' ')
   .replace(/&#(\d{1,6});/g, (text, code) => Number(code) <= 0x10FFFF ? String.fromCodePoint(Number(code)) : text)
   .replace(/&(amp|quot|apos|lt|gt|nbsp);/g, (_, name) => ENTITIES[name])
 

@@ -28,13 +28,14 @@ const shopifySuggestions = {
   noHitShop: true
 }
 
-// The product list that WooCommerce shops offer. The barcode isn't part of the search.
+// The product list that WooCommerce shops offer. The barcode isn't part of the search. Some shops only
+// find the exact phrase, and "Miku - figma" isn't "figma Miku", so the line is left to the title check.
 const wooProducts = {
   hasAPI: true,
   searchRoute: "/wp-json/wc/store/v1/products",
   params: { per_page: 20 },
   searchParam: "search",
-  searchTerms: ["classification", "char"] as SearchTerm[],
+  searchTerms: ["char"] as SearchTerm[],
   termsToCheck: [["char", null]] as [SearchTerm, number | null][],
   resultsSelector: "",
   titleSelector: "name",
@@ -2393,6 +2394,7 @@ export const shops: Shops = {
     ...wooProducts,
     name: "Geekon",
     url: "https://geekon.com.ar",
+    skipTitles: /exhibici[oó]n/i, // display pieces
     priceInCents: true,
     isDomesticOnly: true,
     currency: "ARS",
