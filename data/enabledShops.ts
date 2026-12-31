@@ -33,7 +33,6 @@ export const ENABLED_SHOPS = [
   'regiongeek',
   'nipponfigures',
   'exfigure',
-  'insiderjoy',
   'kamiko',
   'gundamplanet',
   'prexhobby',
@@ -44,7 +43,8 @@ export const ENABLED_SHOPS = [
 ]
 
 // These run on Shopify, which slows us down when we ask many of its shops at once
-export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure', 'hobbyfigures', 'hubbyte', 'irion', 'kinue', 'regiongeek', 'nipponfigures', 'exfigure', 'insiderjoy', 'kamiko', 'gundamplanet', 'prexhobby', 'myoshi', 'toynk', 'megaculture', 'ironstudios']
+export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure', 'hobbyfigures', 'hubbyte', 'irion', 'kinue', 'regiongeek', 'nipponfigures', 'exfigure', 'kamiko', 'gundamplanet', 'prexhobby', 'myoshi', 'toynk', 'megaculture', 'ironstudios']
 
 // Switched off: 'hobbygenki' and 'figuya', which refuse requests like ours (December 2026).
-// Not yet: 'anifigz' sends the cloud a page instead of results.
+// Not yet: 'anifigz' sends the cloud a page instead of results, and 'insiderjoy' may put used and new copies
+// under one price.
