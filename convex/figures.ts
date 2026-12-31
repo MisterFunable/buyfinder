@@ -23,6 +23,9 @@ function searchTextFor (figure: FigureInfos) {
   ].filter(Boolean).join(' ')
 }
 
+// Without capitals and accents
+const plain = (text: string) => text.normalize('NFD').replaceAll(/[\u0300-\u036f]/g, '').toLowerCase()
+
 async function saveJans (ctx: MutationCtx, figureId: Id<'figures'>, releases: Release[]) {
   const jans = new Set(releases.flatMap(release => release.jan ? [release.jan] : []))
   const known = await ctx.db.query('jans').withIndex('by_figure', q => q.eq('figureId', figureId)).collect()
@@ -89,9 +92,12 @@ export const search = query({
   handler: async (ctx, { text }) => {
     if (!text.trim()) return []
 
-    const figures = await ctx.db.query('figures').withSearchIndex('search_text', q => q.search('searchText', text.slice(0, 200))).take(8)
+    const wanted = text.slice(0, 200)
+    const figures = await ctx.db.query('figures').withSearchIndex('search_text', q => q.search('searchText', wanted)).take(MAX_PAGE)
+    // The index is happy with one word, so "figma Miku" would list every figma
+    const words = plain(wanted).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
-    return figures.map(publicFigure)
+    return figures.filter(figure => words.every(word => plain(figure.searchText).includes(word))).slice(0, 8).map(publicFigure)
   }
 })
 

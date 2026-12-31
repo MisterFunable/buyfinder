@@ -187,7 +187,7 @@ export default function Listings ({ figure, mayHide }: { figure: Figure, mayHide
       {
         !results.some(result => result.total || result.isSearching) && empty.length > 0 && (
           <p className="card px-4 py-3">
-            <strong>No shop has it right now.</strong> Try again another day.{mayHide && <> If you expected prices, check its character and product line under <Link className="underline" href={`/edit?id=${figure._id}`}>Edit</Link>.</>}
+            <strong>No shop has it right now.</strong> Try again another day.{mayHide && <> If you expected prices, check its name, character and product line under <Link className="underline" href={`/edit?id=${figure._id}`}>Edit</Link>.</>}
           </p>
         )
       }

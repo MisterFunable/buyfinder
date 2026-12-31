@@ -71,6 +71,22 @@ const clearCounters = (part: string) => t.run(async ctx => {
   for (const row of await ctx.db.query('counters').collect()) if (row.key.includes(part)) await ctx.db.delete(row._id)
 })
 
+describe('the search box', () => {
+  it('only lists figures that have every word', async () => {
+    const session = await signIn('owner')
+
+    await addFigure(session, 'figma Hatsune Miku')
+    await addFigure(session, 'figma Pokémon Trainer')
+
+    const names = async (text: string) => (await t.query(api.figures.search, { text })).map(figure => figure.name)
+
+    expect(await names('figma')).toHaveLength(2)
+    expect(await names('miku FIGMA')).toEqual(['figma Hatsune Miku'])
+    expect(await names('figma Miku NT')).toEqual([])
+    expect(await names('figma pokemon')).toEqual(['figma Pokémon Trainer'])
+  })
+})
+
 describe('without signing in', () => {
   it('refuses every change', async () => {
     const owner = await signIn('owner')

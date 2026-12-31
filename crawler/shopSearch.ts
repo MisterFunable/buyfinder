@@ -5,6 +5,7 @@ import getPriceValueFromString from '../lib/getPriceValueFromString'
 import figureReleaseDate from '../lib/figureReleaseDateForComparison'
 import { SearchTerm, Shop } from '../types/Shops'
 import { checkTitle, getAPIResults, getSearches } from './matching'
+import hasNameWords from './nameWords'
 import type { CrawlFigure, ParsedListing, UnparsedListing } from './types'
 
 const MAX_KEYWORD_SEARCHES = 4
@@ -70,6 +71,7 @@ export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: 
         const references = await getSearches(terms, shop.stringSimilarity || TITLE_TERMS, figure, shop)
 
         if (!await checkTitle(result.title, figure, shop, references)) continue
+        if (!isJan && !hasNameWords(result.title, figure)) continue
       }
 
       accepted.push({ ...result, isAccurate: shop.isAccurate ? true : isJan })

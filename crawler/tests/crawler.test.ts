@@ -5,6 +5,7 @@ import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import lowestPerDay from '../../lib/lowestPerDay'
+import hasNameWords from '../nameWords'
 import lineFromName from '../../lib/lineFromName'
 import figureFormArgs, { figureFormValues } from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
@@ -53,6 +54,22 @@ describe('parseListings', () => {
     const unreleased = { ...figure, releases: [{ date: '12/2099', jan: JAN }] }
 
     expect(parseListings(unreleased, shops.kappahobby, [listing({ condition: 'used' })], null)).toEqual([])
+  })
+})
+
+describe('hasNameWords', () => {
+  const miku = { ...figure, name: 'figma Hatsune Miku NT', char: 'Hatsune Miku', classification: 'figma', origin: undefined, version: undefined }
+
+  it('uses what only the name says', () => {
+    expect(hasNameWords('[Vocaloid] Hatsune Miku NT - figma 650', miku)).toBe(true)
+    expect(hasNameWords('Figma Character Vocal Series 01 Hatsune Miku 2.0', miku)).toBe(false)
+    expect(hasNameWords('Vocaloid - Hatsune Miku - Figma #EX-016 - Snow', miku)).toBe(false)
+  })
+
+  it('trusts titles in Japanese, a version, and names that only repeat the other fields', () => {
+    expect(hasNameWords('figma 初音ミク', miku)).toBe(true)
+    expect(hasNameWords('figma Hatsune Miku 2.0', { ...miku, version: '2.0' })).toBe(true)
+    expect(hasNameWords('figma 2B', { ...miku, name: 'figma 2B (YoRHa No. 2 Type B)', char: '2B' })).toBe(true)
   })
 })
 
@@ -350,7 +367,7 @@ describe('searchShop', () => {
   })
 
   it('reads Shopify suggestions, without sold-out items and deposits', async () => {
-    const results = await searchShop(figure, 'hobbybee', null)
+    const results = await searchShop({ ...figure, name: 'Nendoroid Hatsune Miku' }, 'hobbybee', null)
 
     expect(results).toMatchObject([{ title: 'Nendoroid Hatsune Miku', price: 69.99, currency: 'CAD' }])
     expect(results[0].url).toMatch(/\/products\/69\.99$/)
@@ -371,7 +388,7 @@ describe('searchShop', () => {
   })
 
   it('leaves sold-out cards out', async () => {
-    const results = await searchShop({ ...figure, version: undefined }, 'goodsmileshopeu', null)
+    const results = await searchShop({ ...figure, name: 'Nendoroid Hatsune Miku', version: undefined }, 'goodsmileshopeu', null)
 
     expect(results).toMatchObject([{ price: 59.99, currency: 'EUR' }])
     expect(results[0].url).toMatch(/Pre-order$/)
