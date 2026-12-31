@@ -522,7 +522,7 @@ const allShops: ShopsClient = {
   japanfigure: {
     name: "Japan Figure",
     url: "https://japan-figure.com",
-    currency: "USD",
+    currency: "JPY",
     country: "JP",
     isAccurate: false,
     searchByJAN: true
@@ -543,6 +543,72 @@ const allShops: ShopsClient = {
     isDomesticOnly: true,
     isAccurate: false,
     searchByJAN: true
+  },
+  hobbyfigures: {
+    name: "Hobby Figures",
+    url: "https://hobbyfigures.co.uk",
+    currency: "GBP",
+    country: "GB",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  japantoys: {
+    name: "JapanToys",
+    url: "https://www.japantoys.com.au",
+    currency: "AUD",
+    country: "AU",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  jumpichiban: {
+    name: "JumpIchiban",
+    url: "https://jumpichiban.com",
+    currency: "EUR",
+    country: "JP",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  unifig: {
+    name: "UniFig",
+    url: "https://unifigshop.com",
+    currency: "CAD",
+    country: "CA",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  utopia: {
+    name: "Utopia Toys and Models",
+    url: "https://utopiatoysandmodels.com",
+    currency: "USD",
+    country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  fatcat: {
+    name: "Fatcat Collectibles",
+    url: "https://fatcatcollectibles.in",
+    currency: "INR",
+    country: "IN",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  hubbyte: {
+    name: "Hubbyte Toy Store",
+    url: "https://hubbytetoystore.com",
+    currency: "PHP",
+    country: "PH",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
+  anifigz: {
+    name: "AniFigz",
+    url: "https://anifigz.co.uk",
+    currency: "GBP",
+    country: "GB",
+    isAccurate: false,
+    searchByJAN: false
   },
   achoonya: {
     name: "Achoon-ya",

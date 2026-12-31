@@ -37,7 +37,7 @@ function rememberRetryAfter (shop: Shop, error: any) {
   blockedUntil.set(shop.url, isNaN(seconds) ? new Date(retryAfter).getTime() : Date.now() + seconds * 1000)
 }
 
-function describeRequestError (shop: Shop, error: any) {
+export function describeRequestError (shop: Shop, error: any) {
   if (error instanceof ShopError) return error
 
   const status = error?.response?.status
@@ -298,6 +298,19 @@ export async function getAPIResults (shop: Shop, figure: Figure, search: string,
     let items: any[] = []
     
     if (shop.responseType === 'html') {
+      const finalUrl: string = res.request?.res?.responseUrl || options.url || ''
+
+      // Some shops go straight to the product when there is only one
+      if (shop.productPage?.url.test(finalUrl)) {
+        const page = cheerio.load(data)
+        const price = page(shop.productPage.priceSelector).first().text().trim()
+
+        return price ? [{
+          id: shop.name, title: page(shop.productPage.titleSelector).first().text().trim(), price, currency: shop.currency,
+          url: finalUrl, condition: shop.itemCondition || 'new' as const, isDomesticShippingOnly: !!shop.isDomesticOnly
+        }] : []
+      }
+
       // Not a results page, so finding nothing in it would say nothing about the stock
       if (/<meta\s+http-equiv=["']?refresh/i.test(data) && !cheerio.load(data)(shop.resultsSelector).length) throw new ShopError(UNAVAILABLE, 'sent a waiting page instead of results')
 
@@ -435,7 +448,7 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
         const priceValue = selectorHandler(priceSelector, priceItem)
 
         if ((!!priceValue || priceValue === 0) && (typeof priceValue === 'string' || typeof priceValue === 'number')) {
-          price = `${priceValue}`
+          price = shop.priceInCents ? `${Number(priceValue) / 100}` : `${priceValue}`
 
           break
         }
@@ -508,6 +521,8 @@ export async function parseAPIResults (shop: Shop, items: any[], figure?: Figure
           }
         }
       }
+
+      if (shop.usedTags && [subItem.tags].flat().some(tag => typeof tag === 'string' && shop.usedTags!.test(tag))) condition = 'used'
 
       let isDomesticShippingOnly = !!shop.isDomesticOnly
 
@@ -1094,7 +1109,8 @@ function isOtherVersion (title: string, figure: Figure) {
 
     if (!word) return false
 
-    const known = [figure.name, ...versions].map(text => cleanString(text))
+    // "NieR:Automata Ver1.1a" is a series, not a version of the figure
+    const known = [figure.name, figure.origin, figure.jp?.origin, ...versions].filter((text): text is string => !!text).map(text => cleanString(text))
 
     if (known.some(text => text.includes(word))) return false
 
@@ -1279,7 +1295,8 @@ export async function checkTitle (title: string, figure: Figure, shop: Shop, ref
       })
     }) // removes the item's manufacturer and its synonyms from the list
     .filter(([maker]) => !SISTER_MAKERS.includes(maker) || !SISTER_MAKERS.some(sister => ownMakers.includes(sister)))
-  const wrongManufacturers = otherManufacturers.filter(MANUFACTURERS => MANUFACTURERS.find(MANUFACTURER => lowerCaseTitle.includes(MANUFACTURER)))
+  // Without a maker to compare with, a title that names one says nothing
+  const wrongManufacturers = !ownMakers ? [] : otherManufacturers.filter(MANUFACTURERS => MANUFACTURERS.find(MANUFACTURER => lowerCaseTitle.includes(MANUFACTURER)))
 
   if (wrongManufacturers.length > 0) {
     // console.log('Listing contains the wrong manufacturers', wrongManufacturers, ', skipping.')

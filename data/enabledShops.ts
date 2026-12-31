@@ -20,10 +20,18 @@ export const ENABLED_SHOPS = [
   'superanimestore',
   'usagundamstore',
   'tom',
-  'jfigure'
+  'jfigure',
+  'hobbyfigures',
+  'japantoys',
+  'jumpichiban',
+  'unifig',
+  'utopia',
+  'fatcat',
+  'hubbyte',
+  'anifigz'
 ]
 
 // These run on Shopify, which slows us down when we ask many of its shops at once
-export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'japanfigure', 'superanimestore', 'usagundamstore']
+export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'japanfigure', 'superanimestore', 'usagundamstore', 'hobbyfigures', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'hubbyte']
 
 // Switched off: 'hobbygenki' and 'figuya', which refuse requests like ours (December 2026).

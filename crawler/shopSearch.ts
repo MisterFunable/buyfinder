@@ -1,10 +1,11 @@
-import { shops } from '../data/shops'
+import axios from 'axios'
+import { shops, USED } from '../data/shops'
 import { barcodeRegex } from '../mixins/barcodeRegex'
 import getCurrency from '../lib/getCurrency'
 import getPriceValueFromString from '../lib/getPriceValueFromString'
 import figureReleaseDate from '../lib/figureReleaseDateForComparison'
 import { SearchTerm, Shop } from '../types/Shops'
-import { checkTitle, getAPIResults, getSearches } from './matching'
+import { checkTitle, describeRequestError, getAPIOptions, getAPIResults, getSearches } from './matching'
 import hasNameWords from './nameWords'
 import type { CrawlFigure, ParsedListing, UnparsedListing } from './types'
 
@@ -35,6 +36,14 @@ async function getQueries (figure: CrawlFigure, shop: Shop) {
   if (jans.length && !shop.retryIfResults && !shop.retryIfNoResults) return { terms, queries: [...jans, ...[short || unique[0]].filter(Boolean)] }
 
   return { terms, queries: [...new Set([...jans, ...unique.slice(0, MAX_KEYWORD_SEARCHES), ...(short ? [short] : [])])] }
+}
+
+// The search only gives the lowest price of a product, so its options say what that price is for
+async function cheapestIsUsed (shop: Shop, url: string) {
+  const { data } = await axios.request(getAPIOptions(`${url.split('?')[0]}.js`, shop)).catch(error => { throw describeRequestError(shop, error) })
+  const [cheapest] = (data.variants as { title: string, price: number, available: boolean }[]).filter(variant => variant.available).sort((a, b) => a.price - b.price)
+
+  return !!cheapest && USED.test(cheapest.title)
 }
 
 export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: Record<string, number> | null): Promise<ParsedListing[]> {
@@ -74,7 +83,8 @@ export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: 
         if (!isJan && !hasNameWords(result.title, figure)) continue
       }
 
-      const condition = shop.usedTitles?.test(result.title) ? 'used' : result.condition
+      const isUsed = shop.usedTitles?.test(result.title) || (shop.mixesConditions && await cheapestIsUsed(shop, result.url))
+      const condition = isUsed ? 'used' : result.condition
 
       accepted.push({ ...result, condition, isAccurate: shop.isAccurate ? true : isJan })
     }

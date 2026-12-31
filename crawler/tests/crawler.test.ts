@@ -215,7 +215,7 @@ describe('parseAPIResults', () => {
 describe('searchShop', () => {
   let server: Server
   const requests: string[] = []
-  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance }, goodsmile: { ...shops.goodsmileshop }, bee: { ...shops.hobbybee } }
+  const original = { kappa: { ...shops.kappahobby }, plaza: { ...shops.plazajapan }, akiba: { ...shops.akibahobby }, figuya: { ...shops.figuya }, europe: { ...shops.goodsmileshopeu }, ixu: { ...shops.ixudeviance }, goodsmile: { ...shops.goodsmileshop }, bee: { ...shops.hobbybee }, japan: { ...shops.japanfigure }, animota: { ...shops.animota }, jfigure: { ...shops.jfigure }, anifigz: { ...shops.anifigz } }
   const card = (title: string, url: string, price: string, soldOut = false) => `
     <div class="grid-item"><div class="product-item ${soldOut ? 'sold-out' : ''}"><div class="product-bottom">
       <a class="product-title" href="${url}">${title}</a>
@@ -257,6 +257,19 @@ describe('searchShop', () => {
 
         return res.end(search_keyword === 'ねんどろいど 初音ミク' && search_status === '2' ? `<div class="p-product-list__item"><a class="p-product-list__link" href="/ja/product/1">
           <h2 class="c-title">ねんどろいど 初音ミク</h2><div class="b-product-item__price"><span class="c-price__main">￥6,500</span></div></a></div>` : '')
+      }
+
+      const json = (data: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(data))
+      const suggestion = (tags: string[]) => json({ resources: { results: { products: [{ title: 'Nendoroid Hatsune Miku', price: '8300', available: true, url: '/products/miku?_pos=1', tags }] } } })
+
+      if (url.pathname === '/japan/search/suggest.json') return suggestion([])
+      if (url.pathname === '/japan/products/miku.js') return json({ variants: [{ title: 'New', price: 1190000, available: true }, { title: 'Pre-Owned', price: 830000, available: true }] })
+      if (url.pathname === '/animota/search/suggest.json') return suggestion(['figma', 'used_Rank_B'])
+      if (url.pathname === '/anifigz') return json([{ name: 'Nendoroid Hatsune Miku', permalink: 'https://anifigz/miku', prices: { price: '11395' }, is_in_stock: true }, { name: 'Nendoroid Hatsune Miku', permalink: 'https://anifigz/gone', prices: { price: '9995' }, is_in_stock: false }])
+      if (url.pathname === '/jfigure/index.php') {
+        if (url.searchParams.get('main_page') === 'search_result') return res.writeHead(302, { location: '/jfigure/index.php?main_page=product_info&products_id=1' }).end()
+
+        return res.setHeader('content-type', 'text/html').end('<h1>Vocaloid - Hatsune Miku - Nendoroid (#300)</h1><span class="productBasePrice">JPY16,300</span>')
       }
 
       if (url.pathname === '/bee/search/suggest.json') {
@@ -301,6 +314,10 @@ describe('searchShop', () => {
     shops.ixudeviance.url = `${base}/ixu`
     shops.goodsmileshop.url = `${base}/goodsmile`
     shops.hobbybee.url = `${base}/bee`
+    shops.japanfigure.url = `${base}/japan`
+    shops.animota.url = `${base}/animota`
+    shops.jfigure.url = `${base}/jfigure`
+    shops.anifigz.apiURL = `${base}/anifigz`
   })
 
   afterAll(() => {
@@ -312,6 +329,10 @@ describe('searchShop', () => {
     Object.assign(shops.ixudeviance, original.ixu)
     Object.assign(shops.goodsmileshop, original.goodsmile)
     Object.assign(shops.hobbybee, original.bee)
+    Object.assign(shops.japanfigure, original.japan)
+    Object.assign(shops.animota, original.animota)
+    Object.assign(shops.jfigure, original.jfigure)
+    Object.assign(shops.anifigz, original.anifigz)
     server.close()
   })
 
@@ -371,6 +392,24 @@ describe('searchShop', () => {
 
     expect(results).toMatchObject([{ title: 'Nendoroid Hatsune Miku', price: 69.99, currency: 'CAD' }])
     expect(results[0].url).toMatch(/\/products\/69\.99$/)
+  })
+
+  it('knows used copies by the options, the tags or neither', async () => {
+    const plain = { ...figure, name: 'Nendoroid Hatsune Miku' }
+
+    expect(await searchShop(plain, 'japanfigure', null)).toMatchObject([{ price: 8300, currency: 'JPY', condition: 'used' }])
+    expect(await searchShop(plain, 'animota', null)).toMatchObject([{ price: 8300, condition: 'used' }])
+    expect(await searchShop(plain, 'anifigz', null)).toMatchObject([{ price: 113.95, currency: 'GBP', condition: 'new', url: 'https://anifigz/miku' }])
+  })
+
+  it('reads the product page that a single match leads to', async () => {
+    expect(await searchShop({ ...figure, name: 'Nendoroid Hatsune Miku' }, 'jfigure', null)).toMatchObject([{ price: 16300, currency: 'JPY', url: expect.stringContaining('products_id=1') }])
+  })
+
+  it('takes a title that names the maker or a series with "Ver." in it', async () => {
+    const twoB = { ...figure, name: 'figma 2B', char: '2B', classification: 'figma', origin: 'NieR:Automata Ver1.1a', manufacturer: undefined, jp: {} }
+
+    expect(await checkTitle('figma NieR: Automata Ver 1.1a 2B (YoRHa No. 2 Type B) (Re-run) Max Factory', twoB, shops.tom)).toBe(true)
   })
 
   it('sends the barcode to iXu Deviance and keeps what can be ordered', async () => {

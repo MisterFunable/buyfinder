@@ -100,6 +100,11 @@ export interface Shop extends ShopInfo {
   skipTitles?: RegExp,
   // For shops that only say it in the title
   usedTitles?: RegExp,
+  usedTags?: RegExp,
+  // Shopify shops that sell new and used copies on one page, under the lowest price of both
+  mixesConditions?: boolean,
+  priceInCents?: boolean,
+  productPage?: { url: RegExp, titleSelector: string, priceSelector: string },
   resultLimit?: number
   limitNonJANResults?: boolean
   resultCheckTerms?: [string, SearchTerm][]

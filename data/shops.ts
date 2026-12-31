@@ -1,5 +1,7 @@
 import type { SearchTerm, Shops } from '../types/Shops'
 
+export const USED = /\bused\b|pre-?owned|second-?hand|\bopened\b|中古/i
+
 // The product suggestions that every Shopify shop offers. The answer has no barcode or currency,
 // so the title is always checked, and the country is sent to get the prices in the shop's own currency.
 const shopifySuggestions = {
@@ -820,7 +822,8 @@ export const shops: Shops = {
     titleSelector: ".itemTitle a",
     linkSelector: ".itemTitle a",
     priceSelectors: [".productBasePrice"],
-    usedTitles: /pre-?owned|\bopened\b/i,
+    usedTitles: USED,
+    productPage: { url: /main_page=product_info/, titleSelector: "h1", priceSelector: ".productBasePrice" },
     itemCondition: "new",
     currency: "JPY",
     country: "JP",
@@ -1589,7 +1592,8 @@ export const shops: Shops = {
     name: "animota",
     url: "https://animota.net",
     params: { ...shopifySuggestions.params, country: "JP" },
-    usedTitles: /\bused\b|pre-?owned|second-?hand|\bopened\b|中古/i,
+    usedTags: /^(secondhand_goods|used_rank_)/i,
+    usedTitles: USED,
     currency: "JPY",
     country: "JP",
     permanentListings: true
@@ -2007,8 +2011,9 @@ export const shops: Shops = {
     name: "Japan Figure",
     url: "https://japan-figure.com",
     params: { ...shopifySuggestions.params, country: "JP" },
-    usedTitles: /\bused\b|pre-?owned|second-?hand|\bopened\b|中古/i,
-    currency: "USD",
+    usedTitles: USED,
+    mixesConditions: true,
+    currency: "JPY",
     country: "JP",
     permanentListings: true
   },
@@ -2030,6 +2035,93 @@ export const shops: Shops = {
     currency: "USD",
     country: "US",
     permanentListings: true
+  },
+  hobbyfigures: {
+    ...shopifySuggestions,
+    name: "Hobby Figures",
+    url: "https://hobbyfigures.co.uk",
+    params: { ...shopifySuggestions.params, country: "GB" },
+    currency: "GBP",
+    country: "GB",
+    permanentListings: true
+  },
+  japantoys: {
+    ...shopifySuggestions,
+    name: "JapanToys",
+    url: "https://www.japantoys.com.au",
+    params: { ...shopifySuggestions.params, country: "AU" },
+    isDomesticOnly: true,
+    currency: "AUD",
+    country: "AU",
+    permanentListings: true
+  },
+  jumpichiban: {
+    ...shopifySuggestions,
+    name: "JumpIchiban",
+    url: "https://jumpichiban.com",
+    // Its own currency is the euro, although it is in Japan
+    params: { ...shopifySuggestions.params, country: "DE" },
+    currency: "EUR",
+    country: "JP",
+    permanentListings: true
+  },
+  unifig: {
+    ...shopifySuggestions,
+    name: "UniFig",
+    url: "https://unifigshop.com",
+    params: { ...shopifySuggestions.params, country: "CA" },
+    currency: "CAD",
+    country: "CA",
+    permanentListings: true
+  },
+  utopia: {
+    ...shopifySuggestions,
+    name: "Utopia Toys and Models",
+    url: "https://utopiatoysandmodels.com",
+    params: { ...shopifySuggestions.params, country: "US" },
+    currency: "USD",
+    country: "US",
+    permanentListings: true
+  },
+  fatcat: {
+    ...shopifySuggestions,
+    name: "Fatcat Collectibles",
+    url: "https://fatcatcollectibles.in",
+    params: { ...shopifySuggestions.params, country: "IN" },
+    currency: "INR",
+    country: "IN",
+    permanentListings: true
+  },
+  hubbyte: {
+    ...shopifySuggestions,
+    name: "Hubbyte Toy Store",
+    url: "https://hubbytetoystore.com",
+    params: { ...shopifySuggestions.params, country: "PH" },
+    isDomesticOnly: true,
+    currency: "PHP",
+    country: "PH",
+    permanentListings: true
+  },
+  anifigz: {
+    name: "AniFigz",
+    hasAPI: true,
+    apiURL: "https://anifigz.co.uk/wp-json/wc/store/v1/products",
+    url: "https://anifigz.co.uk",
+    params: { per_page: 20 },
+    searchParam: "search",
+    searchTerms: ["classification", "char"],
+    termsToCheck: [["char", null]],
+    resultsSelector: "",
+    titleSelector: "name",
+    linkSelector: "permalink",
+    priceSelectors: ["prices.price"],
+    priceInCents: true,
+    inStockSelectors: ["is_in_stock"],
+    itemCondition: "new",
+    currency: "GBP",
+    country: "GB",
+    permanentListings: true,
+    noHitShop: true
   },
   achoonya: {
     name: "Achoon-ya",
