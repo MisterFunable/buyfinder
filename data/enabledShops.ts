@@ -24,12 +24,12 @@ export const ENABLED_SHOPS = [
   'jumpichiban',
   'unifig',
   'utopia',
-  'fatcat'
+  'fatcat',
+  'japanfigure'
 ]
 
 // These run on Shopify, which slows us down when we ask many of its shops at once
-export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat']
+export const SHOPIFY_SHOPS = ['solarisjapan', 'akibahobby', 'achoonya', 'kappahobby', 'goodsmileshopus', 'ninoma', 'animate', 'animateus', 'hobbybee', 'animota', 'superanimestore', 'usagundamstore', 'japantoys', 'jumpichiban', 'unifig', 'utopia', 'fatcat', 'japanfigure']
 
 // Switched off: 'hobbygenki' and 'figuya', which refuse requests like ours (December 2026).
-// Not yet: 'hobbyfigures' and 'hubbyte' list the deposit of a pre-order as the price, 'anifigz' sends the cloud a page instead of results,
-// and 'japanfigure' needs a stricter match ("Silent Hill 2 Bubble Head Nurse" passed for "2B").
+// Not yet: 'hobbyfigures' and 'hubbyte' list the deposit of a pre-order as the price, and 'anifigz' sends the cloud a page instead of results.

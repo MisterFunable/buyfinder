@@ -149,7 +149,7 @@ export default function Listings ({ figure, mayHide }: { figure: Figure, mayHide
       {
         newShops.length > 0 && (
           results.length ? (
-            <Button icon={faMagnifyingGlass} action={() => search(newShops)}>Search {countShops(newShops.length)} more</Button>
+            <Button icon={faMagnifyingGlass} action={() => search(newShops)}>Search {newShops.length} more shop{newShops.length === 1 ? "" : "s"}</Button>
           ) : (
             <div className="card flex flex-col items-center gap-4 px-4 py-12 text-center">
               <p className="max-w-md text-lg">No prices yet. A search looks this figure up in every shop you have selected.</p>

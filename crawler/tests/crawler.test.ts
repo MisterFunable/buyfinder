@@ -66,6 +66,13 @@ describe('hasNameWords', () => {
     expect(hasNameWords('Vocaloid - Hatsune Miku - Figma #EX-016 - Snow', miku)).toBe(false)
   })
 
+  it('takes a very short name only as a word of its own', () => {
+    const twoB = { ...miku, name: 'figma 2B', char: '2B' }
+
+    expect(hasNameWords('Figma Sp-061 Silent Hill 2 Bubble Head Nurse', twoB)).toBe(false)
+    expect(hasNameWords('figma NieR:Automata 2B (YoRHa No. 2 Type B)', twoB)).toBe(true)
+  })
+
   it('trusts titles in Japanese, a version, and names that only repeat the other fields', () => {
     expect(hasNameWords('figma 初音ミク', miku)).toBe(true)
     expect(hasNameWords('figma Hatsune Miku 2.0', { ...miku, version: '2.0' })).toBe(true)
