@@ -98,6 +98,8 @@ export interface Shop extends ShopInfo {
   resultsBeforeSelector?: [string, string | boolean]
   shadowRoots?: [string, string][]
   skipTitles?: RegExp,
+  // For shops that only say it in the title
+  usedTitles?: RegExp,
   resultLimit?: number
   limitNonJANResults?: boolean
   resultCheckTerms?: [string, SearchTerm][]

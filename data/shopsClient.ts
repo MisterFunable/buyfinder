@@ -519,6 +519,31 @@ const allShops: ShopsClient = {
     restockPotential: false,
     searchByJAN: true
   },
+  japanfigure: {
+    name: "Japan Figure",
+    url: "https://japan-figure.com",
+    currency: "USD",
+    country: "JP",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  superanimestore: {
+    name: "Super Anime Store",
+    url: "https://superanimestore.com",
+    currency: "USD",
+    country: "US",
+    isAccurate: false,
+    searchByJAN: true
+  },
+  usagundamstore: {
+    name: "USA Gundam Store",
+    url: "https://www.usagundamstore.com",
+    currency: "USD",
+    country: "US",
+    isDomesticOnly: true,
+    isAccurate: false,
+    searchByJAN: true
+  },
   achoonya: {
     name: "Achoon-ya",
     url: "https://achoon-ya.com",

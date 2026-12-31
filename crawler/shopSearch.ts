@@ -74,7 +74,9 @@ export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: 
         if (!isJan && !hasNameWords(result.title, figure)) continue
       }
 
-      accepted.push({ ...result, isAccurate: shop.isAccurate ? true : isJan })
+      const condition = shop.usedTitles?.test(result.title) ? 'used' : result.condition
+
+      accepted.push({ ...result, condition, isAccurate: shop.isAccurate ? true : isJan })
     }
   }
 
