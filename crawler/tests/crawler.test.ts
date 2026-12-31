@@ -5,7 +5,7 @@ import { shops } from '../../data/shops'
 import { shops as clientShops } from '../../data/shopsClient'
 import { ENABLED_SHOPS } from '../../data/enabledShops'
 import lowestPerDay from '../../lib/lowestPerDay'
-import hasNameWords from '../nameWords'
+import hasNameWords, { inNameOrder } from '../nameWords'
 import lineFromName from '../../lib/lineFromName'
 import figureFormArgs, { figureFormValues } from '../../lib/figureFormArgs'
 import { parseEntry, parseItem } from '../mfc'
@@ -77,6 +77,23 @@ describe('hasNameWords', () => {
     expect(hasNameWords('figma 初音ミク', miku)).toBe(true)
     expect(hasNameWords('figma Hatsune Miku 2.0', { ...miku, version: '2.0' })).toBe(true)
     expect(hasNameWords('figma 2B', { ...miku, name: 'figma 2B (YoRHa No. 2 Type B)', char: '2B' })).toBe(true)
+  })
+
+  it('tells yearly figures apart', () => {
+    const racing = { ...miku, name: 'figma Racing Miku 2026 ver.', version: '2026 ver.' }
+
+    expect(hasNameWords('figma レーシングミク 2024 ver.', racing)).toBe(false)
+    expect(hasNameWords('figma レーシングミク 2026 ver.', racing)).toBe(true)
+    expect(hasNameWords('figma Racing Miku', racing)).toBe(true)
+  })
+})
+
+describe('inNameOrder', () => {
+  it('turns a name around that has the family name first', () => {
+    expect(inNameOrder('figma AYANAMI Rei (Plugsuit)', 'Rei Ayanami')).toBe('figma Rei Ayanami (Plugsuit)')
+    expect(inNameOrder('figma Ayanami, Rei', 'Rei Ayanami')).toBe('figma Rei Ayanami')
+    expect(inNameOrder('figma Ayanami Reika', 'Rei Ayanami')).toBe('figma Ayanami Reika')
+    expect(inNameOrder('figma Miku (Snow) Hatsune', 'Miku (Snow')).toBe('figma Miku (Snow) Hatsune')
   })
 })
 

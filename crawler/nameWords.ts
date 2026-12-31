@@ -17,8 +17,27 @@ function extraWords (figure: CrawlFigure) {
   return wordsOf(figure.name.replaceAll(/\([^()]*\)|\d+\/\d+/g, ' ')).filter(word => !known.has(word) && !IGNORED.has(word))
 }
 
+const yearsIn = (text: string): string[] => text.match(/(?<!\d)20[0-4]\d(?!\d)/g) || []
+
+// "Ayanami Rei" becomes "Rei Ayanami", as some shops write the family name first
+export function inNameOrder (title: string, char?: string) {
+  const names = char?.trim().split(/\s+/) || []
+
+  if (names.length !== 2) return title
+
+  const [first, last] = names.map(name => name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+
+  return title.replace(new RegExp(`(?<![\\p{L}\\p{N}])${last},?\\s+${first}(?![\\p{L}\\p{N}])`, 'iu'), () => names.join(' '))
+}
+
 // False for "figma Hatsune Miku 2.0" when the figure is "figma Hatsune Miku NT"
 export default function hasNameWords (title: string, figure: CrawlFigure) {
+  // Racing Miku gets a new figure every year
+  const years = yearsIn(`${figure.name} ${figure.version || ''}`)
+  const titleYears = yearsIn(title)
+
+  if (years.length && titleYears.length && !years.some(year => titleYears.includes(year))) return false
+
   // A title in Japanese writes them another way
   if (/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(title)) return true
 

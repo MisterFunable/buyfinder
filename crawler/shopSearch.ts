@@ -7,7 +7,7 @@ import figureReleaseDate from '../lib/figureReleaseDateForComparison'
 import { SearchTerm, Shop } from '../types/Shops'
 import { checkTitle, describeRequestError, getAPIOptions, getAPIResults, getSearches } from './matching'
 import { ShopError, UNAVAILABLE } from './shopError'
-import hasNameWords from './nameWords'
+import hasNameWords, { inNameOrder } from './nameWords'
 import type { CrawlFigure, ParsedListing, UnparsedListing } from './types'
 
 const MAX_KEYWORD_SEARCHES = 4
@@ -85,8 +85,10 @@ export async function searchShop (figure: CrawlFigure, shopKey: string, perJpy: 
       } else if (!isJan || shop.checkTitleIfJan) {
         const references = await getSearches(terms, shop.stringSimilarity || TITLE_TERMS, figure, shop)
 
-        if (!await checkTitle(result.title, figure, shop, references)) continue
-        if (!isJan && !hasNameWords(result.title, figure)) continue
+        const title = inNameOrder(result.title, figure.char)
+
+        if (!await checkTitle(title, figure, shop, references)) continue
+        if (!isJan && !hasNameWords(title, figure)) continue
       }
 
       const isUsed = shop.usedTitles?.test(result.title) || (shop.mixesConditions && await cheapestIsUsed(shop, result.url))
